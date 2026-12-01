@@ -69,12 +69,10 @@ const kurasiSubmissionSchema = new mongoose.Schema(
       ref: 'User',
       index: true,
     },
-
     aktif: {
       type: Boolean,
       default: true, // jadi false saat pengajuan disetujui (diatur di kurasi/service.js)
     },
-
     checks: {
       profil: { type: checkItemSchema, default: () => ({ status: 'belum' }) },
       nib: { type: checkItemSchema, default: () => ({ status: 'belum' }) },
