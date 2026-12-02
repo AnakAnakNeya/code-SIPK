@@ -5,7 +5,7 @@ import multer from 'multer';
 import { AppError } from '../utils/AppError.js';
 
 const DOCS_DIR = path.resolve('uploads/private/docs');
-const PRODUCTS_DIR = path.resolve('uploads/public/products');
+export const PRODUCTS_DIR = path.resolve('uploads/public/products');
 
 // Pastikan direktori dasar ada
 fs.mkdirSync(DOCS_DIR, { recursive: true });
@@ -46,25 +46,15 @@ export const uploadDoc = multer({
   },
 });
 
-// Storage untuk foto produk (public)
-const productStorage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    const productId = String(req.params.id || 'temp');
-    const targetDir = path.join(PRODUCTS_DIR, productId);
-    fs.mkdirSync(targetDir, { recursive: true });
-    cb(null, targetDir);
-  },
-  filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    const unique = crypto.randomUUID();
-    cb(null, `${unique}${ext}`);
-  },
-});
+// [PBI-03] Foto produk disimpan di memori dulu, lalu dikompresi Sharp ke WebP
+// sebelum ditulis ke uploads/public/products (lihat utils/files.js).
+export const MAX_FOTO_PRODUK = 5; // AC-03-04
 
 export const uploadProductPhotos = multer({
-  storage: productStorage,
+  storage: multer.memoryStorage(),
   limits: {
-    fileSize: 5 * 1024 * 1024, // Maksimal 5 MB (AC-03-04)
+    fileSize: 5 * 1024 * 1024, // Maksimal 5 MB per foto (AC-03-04)
+    files: MAX_FOTO_PRODUK,
   },
   fileFilter: (req, file, cb) => {
     const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
@@ -72,9 +62,10 @@ export const uploadProductPhotos = multer({
       cb(null, true);
     } else {
       cb(
-        AppError.validation(
-          'Format foto tidak didukung. Unggah foto dalam format JPG, PNG, atau WebP.',
+        new AppError(
+          422,
           'INVALID_FILE_TYPE',
+          'Format foto tidak didukung. Unggah foto dalam format JPG, PNG, atau WebP.',
         ),
       );
     }
