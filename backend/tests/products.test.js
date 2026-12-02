@@ -159,6 +159,24 @@ describe('PBI-03 Kelola Produk', () => {
     }
   });
 
+  it('foto bisa dibuka publik di /uploads, folder privat tidak', async () => {
+    const p = await createDraft();
+    const up = await request(app)
+      .post(`${API}/products/${p._id}/foto`)
+      .set('Cookie', cookie)
+      .attach('fotos', await smallPng(), { filename: 'a.png', contentType: 'image/png' });
+    const { path: fotoPath, thumb } = up.body.data.fotos[0];
+
+    const res = await request(app).get(fotoPath);
+    assert.equal(res.status, 200);
+    assert.match(res.headers['content-type'], /image\/webp/);
+    assert.equal(res.headers['cross-origin-resource-policy'], 'cross-origin');
+    assert.equal((await request(app).get(thumb)).status, 200);
+
+    assert.equal((await request(app).get('/uploads/private/docs/x.pdf')).status, 404);
+    assert.notEqual((await request(app).get('/uploads/products/../../private/docs/x.pdf')).status, 200);
+  });
+
   it('foto di atas 5 MB ditolak (AC-03-04)', async () => {
     const p = await createDraft();
     const big = await heavyJpeg(3000, 2000);
