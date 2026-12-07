@@ -1,6 +1,5 @@
 // ============================================================================
 // [PBI-14] Controller Sintesa (backend/src/modules/sintesa/controller.js)
-// PIC: Fariz
 // ============================================================================
 
 import { z } from 'zod';
@@ -12,9 +11,17 @@ import { AppError } from '../../utils/AppError.js';
 const requestSchema = z.object({
   productId: z.string().min(1),
   jenisFasilitasi: z.enum(['desain_kemasan', 'desain_label', 'keduanya']),
+  metodeKonsultasi: z.enum(['daring', 'tatap_muka']).optional().default('daring'),
+  spesifikasiKemasan: z
+    .object({
+      jenisBahan: z.string().optional(),
+      ukuranKemasan: z.string().optional(),
+      jumlahCetak: z.coerce.number().int().min(50).max(5000).optional(),
+    })
+    .optional(),
   kondisiKemasan: z.string().min(5),
   targetPasar: z.string().min(3),
-  usulanJadwal: z.string().min(10),
+  usulanJadwal: z.string().optional(),
 });
 
 export const sintesaController = {
@@ -48,7 +55,12 @@ export const sintesaController = {
         userId: req.user.id,
       });
 
-      return sendSuccess(res, 201, 'Pengajuan fasilitasi Rumah Kemasan Sintesa berhasil dikirim', data);
+      return sendSuccess(
+        res,
+        201,
+        'Pengajuan digital Rumah Kemasan Sintesa berhasil dikirim',
+        data,
+      );
     } catch (err) {
       next(err);
     }
@@ -81,6 +93,19 @@ export const sintesaController = {
     }
   },
 
+  async approveDesign(req, res, next) {
+    try {
+      const data = await sintesaService.approveDesignByUmkm(
+        req.params.id,
+        { catatanAcc: req.body?.catatanAcc },
+        req.user.id,
+      );
+      return sendSuccess(res, 200, 'Desain disetujui daring & diteruskan ke antrean cetak', data);
+    } catch (err) {
+      next(err);
+    }
+  },
+
   async listAll(req, res, next) {
     try {
       const data = await sintesaService.listAll({ status: req.query.status });
@@ -104,11 +129,47 @@ export const sintesaController = {
 
   async setDesigner(req, res, next) {
     try {
-      const { desainerNama } = req.body;
+      const { desainerNama, tautanDesain, catatanDesainer } = req.body;
       if (!desainerNama) throw new AppError('Nama desainer/konsultan wajib diisi', 422);
 
-      const data = await sintesaService.setDesigner(req.params.id, { desainerNama }, req.user.id);
+      const data = await sintesaService.setDesigner(
+        req.params.id,
+        { desainerNama, tautanDesain, catatanDesainer },
+        req.user.id,
+      );
       return sendSuccess(res, 200, 'Desainer ditetapkan & kuota cetak berhasil dipotong', data);
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async startProduction(req, res, next) {
+    try {
+      const data = await sintesaService.startProduction(req.params.id, req.body || {}, req.user.id);
+      return sendSuccess(
+        res,
+        200,
+        'Pengajuan masuk ke antrean Mesin Cetak & Produksi Packaging',
+        data,
+      );
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async markReadyForPickup(req, res, next) {
+    try {
+      const data = await sintesaService.markReadyForPickup(
+        req.params.id,
+        req.body || {},
+        req.user.id,
+      );
+      return sendSuccess(
+        res,
+        200,
+        'Produk kemasan dinyatakan Lolos QC & Siap Diambil oleh UMKM',
+        data,
+      );
     } catch (err) {
       next(err);
     }
@@ -118,10 +179,13 @@ export const sintesaController = {
     try {
       const data = await sintesaService.completeRequest(
         req.params.id,
-        { catatanHasil: req.body.catatanHasil },
-        req.user.id
+        {
+          catatanHasil: req.body?.catatanHasil,
+          diserahkanOleh: req.body?.diserahkanOleh,
+        },
+        req.user.id,
       );
-      return sendSuccess(res, 200, 'Pengajuan Sintesa ditandai selesai', data);
+      return sendSuccess(res, 200, 'Penyerahan kemasan selesai dicatat', data);
     } catch (err) {
       next(err);
     }

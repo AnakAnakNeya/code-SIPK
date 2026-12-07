@@ -16,7 +16,15 @@ router.get(
   '/dinas',
   authenticate,
   authorize(ROLES.STAF, ROLES.KABID),
-  dashboardController.getDinas
+  dashboardController.getDinas,
+);
+
+// Ekspor rekapitulasi eksekutif dasbor dinas (.xlsx)
+router.get(
+  '/dinas/export',
+  authenticate,
+  authorize(ROLES.STAF, ROLES.KABID),
+  dashboardController.exportDinas,
 );
 
 // Dasbor personalisasi pelaku UMKM
@@ -24,7 +32,15 @@ router.get(
   '/umkm',
   authenticate,
   authorize(ROLES.UMKM),
-  dashboardController.getUmkm
+  dashboardController.getUmkm,
+);
+
+// Dasbor kemitraan B2B mitra pembeli
+router.get(
+  '/mitra',
+  authenticate,
+  authorize(ROLES.MITRA),
+  dashboardController.getMitra,
 );
 
 export default router;

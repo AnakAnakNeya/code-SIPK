@@ -1,18 +1,37 @@
 // ============================================================================
 // Halaman Dasbor Analitik Dinas (frontend/src/pages/dinas/DashboardDinasPage.jsx)
-// Tampilan disesuaikan dengan desain stitch: sipk_lebak_dasbor_dinas_ibu_juli_zakiah
+// Terhubung real-time dengan /api/v1/dashboard/dinas + Basis Data Makro Sensus Dinkop (141.436 UMKM)
 // ============================================================================
 
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, Calendar, MapPin, ArrowRight } from 'lucide-react';
+import {
+  Download,
+  Calendar,
+  ArrowRight,
+  CheckCircle2,
+  UserPlus,
+  FileText,
+  Database,
+  ShieldAlert,
+  Users,
+  Smartphone,
+  ChevronDown,
+  ChevronUp,
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { api } from '../../services/api.js';
+import { Badge } from '../../components/ui/Badge.jsx';
+
+const fmtNum = (n) => Number(n || 0).toLocaleString('id-ID');
 
 export function DashboardDinasPage() {
   const { user } = useAuth();
+  const isKabid = user?.role === 'kabid';
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
+  const [showAllKbli, setShowAllKbli] = useState(false);
 
   useEffect(() => {
     fetchDashboardData();
@@ -30,74 +49,47 @@ export function DashboardDinasPage() {
     }
   };
 
-  const handleExport = () => {
-    window.open('/api/v1/dashboard/dinas/export', '_blank');
+  const handleExport = async () => {
+    try {
+      setExporting(true);
+      const res = await api.get('/dashboard/dinas/export', { responseType: 'blob' });
+      const blob = res instanceof Blob ? res : new Blob([res]);
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `Rekapitulasi_Dasbor_Dinas_Lebak_${Date.now()}.xlsx`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      alert('Gagal mengunduh rekapitulasi dasbor.');
+    } finally {
+      setExporting(false);
+    }
   };
 
   const kpi = data?.kpi || {
-    umkmTerdaftar: 248,
-    produkLolosKurasi: 184,
-    rfqTerpenuhi: 14,
-    antreanSintesa: 38,
+    umkmTerdaftar: 0,
+    produkLolosKurasi: 0,
+    rfqTerpenuhi: 0,
+    antreanSintesa: 0,
   };
-
-  // Mock list antrean hari ini sesuai desain stitch jika belum ada transaksi di DB
-  const antreanVerifikasi = [
-    {
-      id: 'av-1',
-      produk: 'Sirup Nira Aren Murni 250ml',
-      usaha: 'KUB Aren Jaya Sobang',
-      kecamatan: 'Kec. Sobang',
-      dokumen: 'NIB, SPP-IRT, Uji Labkesda',
-      waktu: 'Hari ini, 08:30 WIB',
-      status: 'Menunggu Verifikasi',
-    },
-    {
-      id: 'av-2',
-      produk: 'Tenun Ikat Motif Koja Baduy',
-      usaha: 'Sanggar Tenun Ambu Kanekes',
-      kecamatan: 'Kec. Leuwidamar',
-      dokumen: 'NIB, HKI Merek Dagang',
-      waktu: 'Hari ini, 09:15 WIB',
-      status: 'Menunggu Verifikasi',
-    },
-    {
-      id: 'av-3',
-      produk: 'Kopi Robusta Hariang Roast 200g',
-      usaha: 'Poktan Barokah Kopi Lebak',
-      kecamatan: 'Kec. Sobang',
-      dokumen: 'NIB, P-IRT, Sertifikat Halal',
-      waktu: 'Hari ini, 10:00 WIB',
-      status: 'Menunggu Verifikasi',
-    },
-    {
-      id: 'av-4',
-      produk: 'Sale Pisang Siuh Renyah 250g',
-      usaha: 'UMKM Barokah Salepisan',
-      kecamatan: 'Kec. Cibadak',
-      dokumen: 'NIB, Sertifikat Halal, Uji Mutu',
-      waktu: 'Hari ini, 11:20 WIB',
-      status: 'Menunggu Verifikasi',
-    },
-    {
-      id: 'av-5',
-      produk: 'Tas Koja Serat Teureup Alami',
-      usaha: 'Kriya Etnik Kanekes',
-      kecamatan: 'Kec. Leuwidamar',
-      dokumen: 'NIB, Kurasi Kriya Provinsi',
-      waktu: 'Hari ini, 13:05 WIB',
-      status: 'Menunggu Verifikasi',
-    },
-  ];
-
-  // Sebaran kecamatan sesuai stitch mockup
-  const sebaranKecamatan = [
-    { kec: 'Kec. Rangkasbitung', aktif: 62, legal: 48, pctAktif: 85, pctLegal: 65 },
-    { kec: 'Kec. Leuwidamar', aktif: 48, legal: 36, pctAktif: 70, pctLegal: 52 },
-    { kec: 'Kec. Sobang', aktif: 34, legal: 28, pctAktif: 55, pctLegal: 44 },
-    { kec: 'Kec. Cibadak', aktif: 28, legal: 20, pctAktif: 45, pctLegal: 33 },
-    { kec: 'Kec. Malingping', aktif: 24, legal: 18, pctAktif: 40, pctLegal: 30 },
-  ];
+  const kpiMeta = data?.kpiMeta || {
+    akunMenunggu: 0,
+    totalProduk: 0,
+    persenLolos: 0,
+    rfqTerbukaCount: 0,
+    sisaKuotaSintesa: 100,
+  };
+  const antreanInfo = data?.antreanHariIni || {};
+  const antreanVerifikasi = data?.antreanVerifikasi || [];
+  const sebaranKecamatan = (data?.sebaranKecamatan || []).slice(0, 6);
+  const agendaEvent = data?.agendaEvent || [];
+  const sensus = data?.sensusDinkop;
+  const kbliList = sensus?.sektorKbli || [];
+  const displayedKbli = showAllKbli ? kbliList : kbliList.slice(0, 6);
+  const maxKbliCount = Math.max(1, ...(kbliList.map((k) => k.jumlah) || [1]));
 
   return (
     <div className="space-y-6">
@@ -108,133 +100,487 @@ export function DashboardDinasPage() {
             Dasbor Analitik Pembinaan & Pengawasan
           </h1>
           <p className="text-[13px] text-slate-500 mt-1">
-            Monitoring kinerja kurasi, legalitas 28 kecamatan, dan antrean verifikasi komoditas unggulan Kabupaten Lebak.
+            Monitoring operasional kurasi komoditas unggulan, Rumah Kemasan SINTESA, dan basis data
+            makro UMKM Kabupaten Lebak.
           </p>
         </div>
 
         <button
           onClick={handleExport}
-          className="flex items-center gap-2 px-4 py-2.5 bg-navy-900 hover:bg-[#1E3A8A] text-white text-xs font-semibold rounded-lg transition self-start shrink-0 shadow-xs"
+          disabled={exporting}
+          className="flex items-center gap-2 px-4 py-2.5 bg-navy-900 hover:bg-[#1E3A8A] disabled:opacity-60 text-white text-xs font-semibold rounded-lg transition self-start shrink-0 shadow-xs cursor-pointer"
         >
           <Download className="w-4 h-4" />
-          <span>Unduh Rekapitulasi (.xlsx)</span>
+          <span>{exporting ? 'Menyiapkan Excel...' : 'Unduh Rekapitulasi & Sensus (.xlsx)'}</span>
         </button>
       </div>
 
-      {/* 4 Kartu KPI Utama */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1: Dark Navy Card */}
-        <div className="bg-navy-900 text-white rounded-xl p-5 shadow-xs flex flex-col justify-between">
-          <p className="text-xs font-medium text-slate-300">UMKM Produk Terdaftar</p>
-          <div className="my-2">
-            <p className="text-3xl font-extrabold text-white">{kpi.umkmTerdaftar}</p>
-          </div>
-          <p className="text-[11px] text-slate-400">+12 unit bulan berjalan</p>
-        </div>
+      {/* Notifikasi Antrean Lintas Modul (Akun Baru & RFQ Mitra) */}
+      {(antreanInfo.akunMenunggu > 0 || antreanInfo.rfqMenungguVerifikasi > 0) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {antreanInfo.akunMenunggu > 0 && (
+            <Link
+              to="/dinas/umkm?status=menunggu_persetujuan"
+              className="flex items-center justify-between p-3.5 rounded-xl bg-amber-50 border border-amber-200 hover:bg-amber-100/70 transition"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+                  <UserPlus className="w-4 h-4" />
+                </div>
+                <div className="text-xs">
+                  <p className="font-bold text-amber-950">
+                    {antreanInfo.akunMenunggu} Pendaftaran Akun UMKM Baru Menunggu Persetujuan
+                  </p>
+                  <p className="text-amber-800 text-[11px]">
+                    Periksa salinan NIB OSS-RBA dan aktifkan akun di Direktori UMKM
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-amber-800 shrink-0" />
+            </Link>
+          )}
 
-        {/* Card 2 */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
+          {antreanInfo.rfqMenungguVerifikasi > 0 && (
+            <Link
+              to="/dinas/rfq"
+              className="flex items-center justify-between p-3.5 rounded-xl bg-blue-50 border border-blue-200 hover:bg-blue-100/70 transition"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-800 flex items-center justify-center shrink-0">
+                  <FileText className="w-4 h-4" />
+                </div>
+                <div className="text-xs">
+                  <p className="font-bold text-blue-950">
+                    {antreanInfo.rfqMenungguVerifikasi} Permintaan Pesanan (RFQ) Mitra Menunggu
+                    Verifikasi
+                  </p>
+                  <p className="text-blue-800 text-[11px]">
+                    Tinjau kewajaran harga acuan dan sebarkan ke pelaku UMKM terkurasi
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-blue-800 shrink-0" />
+            </Link>
+          )}
+        </div>
+      )}
+
+      {/* 4 Kartu KPI Operasional Portal SIPK-Lebak */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Link
+          to="/dinas/umkm"
+          className="bg-navy-900 hover:bg-navy-800 text-white rounded-xl p-5 shadow-xs flex flex-col justify-between transition"
+        >
+          <p className="text-xs font-medium text-slate-300">UMKM Binaan Terverifikasi (Portal)</p>
+          <div className="my-2">
+            <p className="text-3xl font-extrabold text-white">
+              {loading ? '...' : kpi.umkmTerdaftar}
+            </p>
+          </div>
+          <p className="text-[11px] text-amber-300 font-medium">
+            {kpiMeta.akunMenunggu > 0
+              ? `${kpiMeta.akunMenunggu} pendaftaran menunggu verifikasi`
+              : 'Seluruh pendaftaran terverifikasi'}
+          </p>
+        </Link>
+
+        <Link
+          to="/katalog"
+          className="bg-white hover:border-navy-900 rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between transition"
+        >
           <p className="text-xs font-semibold text-slate-600">Produk Lolos Kurasi</p>
           <div className="my-2">
-            <p className="text-3xl font-extrabold text-navy-900">{kpi.produkLolosKurasi}</p>
+            <p className="text-3xl font-extrabold text-navy-900">
+              {loading ? '...' : kpi.produkLolosKurasi}
+            </p>
           </div>
-          <p className="text-[11px] text-emerald-600 font-semibold">74.2% dari total pengajuan</p>
-        </div>
+          <p className="text-[11px] text-emerald-600 font-semibold">
+            {kpiMeta.persenLolos}% dari {kpiMeta.totalProduk} total produk terdaftar
+          </p>
+        </Link>
 
-        {/* Card 3 */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
-          <p className="text-xs font-semibold text-slate-600">RFQ Terpenuhi</p>
+        <Link
+          to="/dinas/rfq"
+          className="bg-white hover:border-navy-900 rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between transition"
+        >
+          <p className="text-xs font-semibold text-slate-600">RFQ Terpenuhi (PO Terbit)</p>
           <div className="my-2">
-            <p className="text-3xl font-extrabold text-navy-900">{kpi.rfqTerpenuhi}</p>
+            <p className="text-3xl font-extrabold text-navy-900">
+              {loading ? '...' : kpi.rfqTerpenuhi}
+            </p>
           </div>
-          <p className="text-[11px] text-emerald-600 font-semibold">Agregasi kemitraan aktif</p>
-        </div>
+          <p className="text-[11px] text-emerald-600 font-semibold">
+            {kpiMeta.rfqTerbukaCount} RFQ sedang terbuka untuk agregasi
+          </p>
+        </Link>
 
-        {/* Card 4 */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
-          <p className="text-xs font-semibold text-slate-600">Antrean Sintesa</p>
+        <Link
+          to="/dinas/sintesa"
+          className="bg-white hover:border-navy-900 rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between transition"
+        >
+          <p className="text-xs font-semibold text-slate-600">Pesanan Aktif Kemasan SINTESA</p>
           <div className="my-2">
-            <p className="text-3xl font-extrabold text-navy-900">{kpi.antreanSintesa}</p>
+            <p className="text-3xl font-extrabold text-navy-900">
+              {loading ? '...' : kpi.antreanSintesa}
+            </p>
           </div>
-          <p className="text-[11px] text-amber-600 font-semibold">Proses perbaikan kemasan</p>
-        </div>
+          <p className="text-[11px] text-amber-600 font-semibold">
+            Sisa {kpiMeta.sisaKuotaSintesa} paket subsidi cetak tahun ini
+          </p>
+        </Link>
       </div>
 
-      {/* Tabel: Antrean Verifikasi Hari Ini */}
+      {/* Tabel: Antrean Verifikasi Kurasi Aktif (100% Sinkron dengan /dinas/kurasi) */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-          <h3 className="font-bold text-sm text-navy-900">Antrean Verifikasi Hari Ini</h3>
-          <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-            5 Pengajuan Menunggu Tinjauan
-          </span>
+        <div className="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="font-bold text-sm text-navy-900">Antrean Verifikasi Kurasi Produk</h3>
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              Klik tombol tindakan untuk membuka pemeriksaan 4 tahap secara langsung pada pengajuan
+              terkait.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+              {antreanVerifikasi.length} Pengajuan Menunggu Tinjauan
+            </span>
+            <Link
+              to="/dinas/kurasi"
+              className="text-xs font-bold text-navy-900 hover:text-amber-600 inline-flex items-center gap-1"
+            >
+              <span>Semua Kurasi</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-100">
-              <tr>
-                <th className="px-5 py-3">Nama Produk & Komoditas</th>
-                <th className="px-4 py-3">Pelaku Usaha</th>
-                <th className="px-4 py-3">Kecamatan</th>
-                <th className="px-4 py-3">Kelengkapan Dokumen</th>
-                <th className="px-4 py-3">Waktu Pengajuan</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-5 py-3 text-right">Tindakan</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {antreanVerifikasi.map((item) => (
-                <tr key={item.id} className="hover:bg-slate-50/70 transition">
-                  <td className="px-5 py-4 font-bold text-navy-900">{item.produk}</td>
-                  <td className="px-4 py-4 text-slate-700">{item.usaha}</td>
-                  <td className="px-4 py-4 text-slate-600">{item.kecamatan}</td>
-                  <td className="px-4 py-4 text-slate-500">{item.dokumen}</td>
-                  <td className="px-4 py-4 text-slate-500">{item.waktu}</td>
-                  <td className="px-4 py-4">
-                    <span className="inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                      {item.status}
-                    </span>
-                  </td>
-                  <td className="px-5 py-4 text-right">
-                    <Link
-                      to="/dinas/kurasi"
-                      className="inline-block px-3 py-1.5 bg-navy-900 hover:bg-[#1E3A8A] text-white text-[11px] font-semibold rounded-md transition"
-                    >
-                      Verifikasi Berkas
-                    </Link>
-                  </td>
+          {loading ? (
+            <div className="py-12 text-center text-xs text-slate-400">
+              Memuat antrean verifikasi kurasi...
+            </div>
+          ) : antreanVerifikasi.length === 0 ? (
+            <div className="py-12 text-center space-y-2">
+              <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto" />
+              <p className="text-xs font-bold text-slate-700">
+                Seluruh Pengajuan Kurasi Telah Selesai Ditinjau
+              </p>
+              <p className="text-[11px] text-slate-400">
+                Tidak ada berkas kurasi produk yang tertunda saat ini.
+              </p>
+            </div>
+          ) : (
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-100">
+                <tr>
+                  <th className="px-5 py-3">Kode & Nama Produk</th>
+                  <th className="px-4 py-3">Pelaku Usaha</th>
+                  <th className="px-4 py-3">Kecamatan</th>
+                  <th className="px-4 py-3">Kelengkapan Dokumen</th>
+                  <th className="px-4 py-3">Waktu Pengajuan</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-5 py-3 text-right">Tindakan</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {antreanVerifikasi.map((item) => (
+                  <tr key={item._id} className="hover:bg-slate-50/70 transition">
+                    <td className="px-5 py-4">
+                      <span className="font-mono text-[10px] font-bold text-amber-700 block">
+                        {item.kode}
+                      </span>
+                      <span className="font-bold text-navy-900">{item.produk}</span>
+                    </td>
+                    <td className="px-4 py-4 text-slate-700 font-medium">{item.usaha}</td>
+                    <td className="px-4 py-4 text-slate-600">Kec. {item.kecamatan}</td>
+                    <td
+                      className="px-4 py-4 text-slate-500 max-w-xs truncate"
+                      title={item.dokumen}
+                    >
+                      {item.dokumen}
+                    </td>
+                    <td className="px-4 py-4 text-slate-500 whitespace-nowrap">
+                      {new Date(item.createdAt).toLocaleDateString('id-ID', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </td>
+                    <td className="px-4 py-4 whitespace-nowrap">
+                      <Badge status={item.status} size="sm" />
+                    </td>
+                    <td className="px-5 py-4 text-right whitespace-nowrap">
+                      <Link
+                        to={`/dinas/kurasi?open=${item._id}`}
+                        className="inline-block px-3 py-1.5 bg-navy-900 hover:bg-[#1E3A8A] text-white text-[11px] font-semibold rounded-md transition"
+                      >
+                        {isKabid && item.status === 'menunggu_approval'
+                          ? 'Putuskan SK'
+                          : 'Verifikasi Berkas'}
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       </div>
 
-      {/* Grid 2 Kolom: Distribusi Kecamatan & Agenda Pembinaan */}
+      {/* ======================================================================== */}
+      {/* PANEL BASIS DATA MAKRO UMKM KAB. LEBAK (SUMBER RESMI DINKOP — 141.436) */}
+      {/* ======================================================================== */}
+      {sensus && (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="p-5 border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+                <Database className="w-3 h-3" /> Data Sensus Resmi Dinkop & UKM Kab. Lebak
+              </span>
+              <h3 className="font-extrabold text-base text-navy-900 pt-1">
+                Peta Makro Populasi UMKM Berdasarkan Kelas Usaha & 17 Sektor KBLI ({fmtNum(sensus.totalUmkm)} Unit)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Acuan strategis daerah dalam memprioritaskan legalisasi NIB, kurasi mutu komoditas,
+                dan subsidi kemasan.
+              </p>
+            </div>
+          </div>
+
+          <div className="p-5 space-y-6">
+            {/* 4 Kartu Ringkasan Makro Resmi */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* 1. Kelas Usaha */}
+              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
+                <p className="text-[11px] font-bold text-slate-500 uppercase">Populasi Kelas Usaha</p>
+                <p className="text-2xl font-black text-navy-900">{fmtNum(sensus.totalUmkm)}</p>
+                <div className="space-y-1 pt-1 text-[11px] text-slate-600 border-t border-slate-200/70">
+                  {sensus.kelasUsaha.map((ku) => (
+                    <div key={ku.kelas} className="flex items-center justify-between">
+                      <span>Usaha {ku.kelas}</span>
+                      <strong className="text-slate-800">
+                        {fmtNum(ku.jumlah)} ({ku.persen}%)
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 2. Kesenjangan NIB (Urgensi SIPK) */}
+              <div className="p-4 rounded-xl border border-amber-200 bg-amber-50/50 space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-bold text-amber-900 uppercase">
+                    Kepemilikan Izin NIB
+                  </p>
+                  <ShieldAlert className="w-4 h-4 text-amber-600" />
+                </div>
+                <p className="text-2xl font-black text-amber-950">
+                  {fmtNum(sensus.izinNib.berNib)}{' '}
+                  <span className="text-xs font-bold text-amber-700">
+                    ({sensus.izinNib.persenBerNib}% Ber-NIB)
+                  </span>
+                </p>
+                <div className="space-y-1 pt-1 text-[11px] text-amber-900 border-t border-amber-200/70">
+                  <div className="flex items-center justify-between">
+                    <span>Belum Ber-NIB</span>
+                    <strong>{fmtNum(sensus.izinNib.nonNib)} (99,70%)</strong>
+                  </div>
+                  <p className="text-[10px] text-amber-800 leading-snug pt-0.5">
+                    Menjadi target utama pembinaan legalitas NIB & kurasi SIPK-Lebak.
+                  </p>
+                </div>
+              </div>
+
+              {/* 3. Demografi Gender */}
+              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-bold text-slate-500 uppercase">
+                    Demografi Pelaku Usaha
+                  </p>
+                  <Users className="w-4 h-4 text-slate-500" />
+                </div>
+                <p className="text-2xl font-black text-navy-900">
+                  {fmtNum(sensus.gender.perempuan)}{' '}
+                  <span className="text-xs font-semibold text-slate-500">Perempuan</span>
+                </p>
+                <div className="space-y-1 pt-1 text-[11px] text-slate-600 border-t border-slate-200/70">
+                  <div className="flex items-center justify-between">
+                    <span>Laki-laki</span>
+                    <strong className="text-slate-800">{fmtNum(sensus.gender.lakiLaki)}</strong>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-400">
+                    <span>Belum Terklasifikasi</span>
+                    <span>{fmtNum(sensus.gender.belumTerklasifikasi)}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 4. Metode Pemasaran */}
+              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-bold text-slate-500 uppercase">
+                    Metode Pemasaran
+                  </p>
+                  <Smartphone className="w-4 h-4 text-emerald-600" />
+                </div>
+                <p className="text-2xl font-black text-emerald-700">
+                  {fmtNum(sensus.metodePemasaran.digital)}{' '}
+                  <span className="text-xs font-semibold text-slate-500">Digital</span>
+                </p>
+                <div className="space-y-1 pt-1 text-[11px] text-slate-600 border-t border-slate-200/70">
+                  <div className="flex items-center justify-between">
+                    <span>Non-Digital / Konvensional</span>
+                    <strong className="text-slate-800">
+                      {fmtNum(sensus.metodePemasaran.nonDigital)}
+                    </strong>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span>Perantara & Lainnya</span>
+                    <strong className="text-slate-800">
+                      {fmtNum(sensus.metodePemasaran.perantara + sensus.metodePemasaran.lainnya)}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Tabel & Grafik Sebaran 17 Sektor KBLI */}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-xs font-extrabold text-navy-900 uppercase tracking-wide">
+                    Sebaran UMKM per Sektor Lapangan Usaha (Klasifikasi KBLI)
+                  </h4>
+                  <p className="text-[11px] text-slate-500">
+                    Sektor KBLI C (Industri Pengolahan) & KBLI I (Kuliner) merupakan fokus utama
+                    kurasi katalog & agregasi B2B SIPK-Lebak.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAllKbli((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-navy-900 transition cursor-pointer"
+                >
+                  <span>
+                    {showAllKbli
+                      ? 'Ringkas 6 Sektor Terbesar'
+                      : `Lihat Seluruh ${kbliList.length} Sektor KBLI`}
+                  </span>
+                  {showAllKbli ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </div>
+
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+                    <tr>
+                      <th className="px-4 py-2.5 w-20">KBLI</th>
+                      <th className="px-4 py-2.5">Lapangan Usaha & Proporsi</th>
+                      <th className="px-3 py-2.5 text-right">Mikro</th>
+                      <th className="px-3 py-2.5 text-right">Kecil</th>
+                      <th className="px-3 py-2.5 text-right">Menengah</th>
+                      <th className="px-4 py-2.5 text-right">Total Unit</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {displayedKbli.map((item) => {
+                      const barPct = Math.max(2, Math.round((item.jumlah / maxKbliCount) * 100));
+                      const sharePct = ((item.jumlah / sensus.totalUmkm) * 100).toFixed(2);
+                      return (
+                        <tr
+                          key={item.kode}
+                          className={
+                            item.fokusSipk ? 'bg-amber-50/40 hover:bg-amber-50/70' : 'hover:bg-slate-50'
+                          }
+                        >
+                          <td className="px-4 py-3 font-mono font-bold text-navy-900 whitespace-nowrap">
+                            KBLI {item.kode}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex flex-wrap items-center gap-2 mb-1">
+                              <span className="font-semibold text-slate-800">{item.nama}</span>
+                              {item.fokusSipk && (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                                  Sektor Prioritas Kurasi SIPK
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <div className="h-1.5 flex-1 max-w-md bg-slate-100 rounded-full overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full ${
+                                    item.fokusSipk ? 'bg-amber-500' : 'bg-navy-900'
+                                  }`}
+                                  style={{ width: `${barPct}%` }}
+                                />
+                              </div>
+                              <span className="text-[10px] text-slate-400 font-medium">
+                                {sharePct}%
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-3 py-3 text-right text-slate-600">
+                            {fmtNum(item.mikro)}
+                          </td>
+                          <td className="px-3 py-3 text-right text-slate-600">
+                            {fmtNum(item.kecil)}
+                          </td>
+                          <td className="px-3 py-3 text-right text-slate-600">
+                            {fmtNum(item.menengah)}
+                          </td>
+                          <td className="px-4 py-3 text-right font-extrabold text-navy-900">
+                            {fmtNum(item.jumlah)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Grid 2 Kolom: Distribusi Kecamatan Binaan Portal & Agenda Pembinaan */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Kolom Kiri: Distribusi Komoditas (2/3 lebar) */}
         <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-            <h3 className="font-bold text-sm text-navy-900">Distribusi Komoditas per Kecamatan Utama</h3>
-            <span className="text-xs text-slate-400">Cakupan 28 Kecamatan</span>
+            <h3 className="font-bold text-sm text-navy-900">
+              Distribusi UMKM Terdaftar Portal per Kecamatan Utama
+            </h3>
+            <Link
+              to="/dinas/umkm"
+              className="text-xs text-[#1E3A8A] font-semibold hover:underline"
+            >
+              Lihat 28 Kecamatan &rarr;
+            </Link>
           </div>
 
           <div className="space-y-4">
             {sebaranKecamatan.map((k) => (
-              <div key={k.kec} className="space-y-1.5">
+              <div key={k.kecamatan} className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-slate-800">{k.kec}</span>
+                  <span className="font-bold text-slate-800">Kec. {k.kecamatan}</span>
                   <span className="text-slate-500 text-[11px]">
                     <strong>{k.aktif} Aktif</strong> / {k.legal} Legalitas Lengkap
                   </span>
                 </div>
-                {/* Bar 1: Navy UMKM Aktif */}
                 <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
-                  <div className="h-full bg-navy-900 rounded-full" style={{ width: `${k.pctAktif}%` }} />
+                  <div
+                    className="h-full bg-navy-900 rounded-full transition-all"
+                    style={{ width: `${k.pctAktif}%` }}
+                  />
                 </div>
-                {/* Bar 2: Emerald Legalitas Lengkap */}
                 <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
-                  <div className="h-full bg-emerald-600 rounded-full" style={{ width: `${k.pctLegal}%` }} />
+                  <div
+                    className="h-full bg-emerald-600 rounded-full transition-all"
+                    style={{ width: `${k.pctLegal}%` }}
+                  />
                 </div>
               </div>
             ))}
@@ -247,60 +593,60 @@ export function DashboardDinasPage() {
             </div>
             <div className="flex items-center gap-2">
               <span className="w-3 h-3 rounded-sm bg-emerald-600" />
-              <span>Legalitas & Sertifikasi Lengkap</span>
+              <span>Legalitas Wajib Terverifikasi</span>
             </div>
           </div>
         </div>
 
-        {/* Kolom Kanan: Agenda Pembinaan Terdekat (1/3 lebar) */}
+        {/* Kolom Kanan: Agenda Pembinaan Terdekat */}
         <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
           <div className="pb-3 border-b border-slate-100 flex items-center justify-between">
-            <h3 className="font-bold text-sm text-navy-900">Agenda Pembinaan Terdekat</h3>
+            <h3 className="font-bold text-sm text-navy-900">Agenda Pameran & Pelatihan</h3>
             <Link to="/dinas/event" className="text-xs text-[#1E3A8A] font-semibold hover:underline">
-              Semua
+              Kelola Event
             </Link>
           </div>
 
-          <div className="space-y-3.5">
-            <div className="flex items-start gap-3.5 p-3 rounded-lg border border-slate-100 bg-slate-50/50">
-              <div className="w-12 h-12 rounded-lg bg-white border border-slate-200 flex flex-col items-center justify-center shrink-0">
-                <span className="text-base font-extrabold text-navy-900 leading-none">14</span>
-                <span className="text-[10px] uppercase font-bold text-slate-400 mt-0.5">NOV</span>
-              </div>
-              <div>
-                <h4 className="font-bold text-xs text-navy-900 leading-snug">
-                  Pelatihan Kemasan Pouch Alumunium
-                </h4>
-                <p className="text-[11px] text-slate-500 mt-1">Aula PLUT KUMKM Lebak &bull; 35 Pelaku Usaha</p>
-              </div>
+          {agendaEvent.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-400">
+              <Calendar className="w-7 h-7 mx-auto mb-1.5 opacity-40" />
+              <p>Belum ada agenda event terbuka.</p>
             </div>
-
-            <div className="flex items-start gap-3.5 p-3 rounded-lg border border-slate-100 bg-slate-50/50">
-              <div className="w-12 h-12 rounded-lg bg-white border border-slate-200 flex flex-col items-center justify-center shrink-0">
-                <span className="text-base font-extrabold text-navy-900 leading-none">19</span>
-                <span className="text-[10px] uppercase font-bold text-slate-400 mt-0.5">NOV</span>
-              </div>
-              <div>
-                <h4 className="font-bold text-xs text-navy-900 leading-snug">
-                  Uji Mutu Laboratorium Komoditas Olahan
-                </h4>
-                <p className="text-[11px] text-slate-500 mt-1">Labkesda Kab. Lebak &bull; Batch Uji 04</p>
-              </div>
+          ) : (
+            <div className="space-y-3.5">
+              {agendaEvent.map((ev) => {
+                const tgl = new Date(ev.tanggalMulai);
+                const hari = tgl.getDate();
+                const bulan = tgl
+                  .toLocaleDateString('id-ID', { month: 'short' })
+                  .toUpperCase();
+                return (
+                  <Link
+                    key={ev._id}
+                    to="/dinas/event"
+                    className="flex items-start gap-3.5 p-3 rounded-lg border border-slate-100 bg-slate-50/50 hover:bg-slate-100/70 transition"
+                  >
+                    <div className="w-12 h-12 rounded-lg bg-white border border-slate-200 flex flex-col items-center justify-center shrink-0">
+                      <span className="text-base font-extrabold text-navy-900 leading-none">
+                        {hari}
+                      </span>
+                      <span className="text-[10px] uppercase font-bold text-slate-400 mt-0.5">
+                        {bulan}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <h4 className="font-bold text-xs text-navy-900 leading-snug line-clamp-2">
+                        {ev.nama}
+                      </h4>
+                      <p className="text-[11px] text-slate-500 mt-1 truncate">
+                        {ev.lokasi} &bull; {ev.terisi}/{ev.kuota} Stan
+                      </p>
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
-
-            <div className="flex items-start gap-3.5 p-3 rounded-lg border border-slate-100 bg-slate-50/50">
-              <div className="w-12 h-12 rounded-lg bg-white border border-slate-200 flex flex-col items-center justify-center shrink-0">
-                <span className="text-base font-extrabold text-navy-900 leading-none">27</span>
-                <span className="text-[10px] uppercase font-bold text-slate-400 mt-0.5">NOV</span>
-              </div>
-              <div>
-                <h4 className="font-bold text-xs text-navy-900 leading-snug">
-                  Fasilitasi Sertifikasi Halal Reguler 2026
-                </h4>
-                <p className="text-[11px] text-slate-500 mt-1">Gedung Koperasi Kartini &bull; Sesi Verifikasi Fisik</p>
-              </div>
-            </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

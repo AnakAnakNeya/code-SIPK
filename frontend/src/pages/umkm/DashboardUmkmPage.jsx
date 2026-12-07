@@ -188,20 +188,26 @@ export function DashboardUmkmPage() {
           <p className="text-[11px] text-slate-400 mt-1">Sesuai Komoditas Terkurasi Anda</p>
         </Card>
 
-        <Card className="p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">Agenda & Layanan</span>
-            <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
-              <Sparkles className="w-4 h-4" />
+        <Link to="/umkm/sintesa" className="block">
+          <Card className="p-5 h-full hover:border-navy-900 transition">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-500">Agenda & Kemasan Sintesa</span>
+              <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
+                <Sparkles className="w-4 h-4" />
+              </div>
             </div>
-          </div>
-          <p className="text-sm font-bold text-navy-900 mt-2">
-            {sintesaAktif ? `Sintesa: ${sintesaAktif.status?.replace('_', ' ')}` : 'Sintesa: Belum Ada'}
-          </p>
-          <p className="text-[11px] text-slate-400 mt-1">
-            {eventCount} Pameran Terdaftar
-          </p>
-        </Card>
+            <div className="mt-2.5">
+              {sintesaAktif ? (
+                <Badge status={sintesaAktif.status} size="sm" />
+              ) : (
+                <p className="text-sm font-bold text-navy-900">Sintesa: Siap Diajukan</p>
+              )}
+            </div>
+            <p className="text-[11px] text-slate-400 mt-2">
+              {eventCount} Pameran Terdaftar
+            </p>
+          </Card>
+        </Link>
       </div>
 
       {/* Grid 2 Kolom: Aktivitas Pengajuan Terakhir & Pintasan Layanan */}

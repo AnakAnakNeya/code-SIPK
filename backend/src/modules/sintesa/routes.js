@@ -1,6 +1,5 @@
 // ============================================================================
 // [PBI-14] Rute Sintesa (backend/src/modules/sintesa/routes.js)
-// PIC: Fariz
 // ============================================================================
 
 import { Router } from 'express';
@@ -17,7 +16,7 @@ router.get(
   '/kuota',
   authenticate,
   authorize(ROLES.UMKM, ROLES.STAF, ROLES.KABID),
-  sintesaController.getQuota
+  sintesaController.getQuota,
 );
 
 // Cek kelayakan & daftar produk terkurasi (UMKM)
@@ -26,16 +25,11 @@ router.get(
   authenticate,
   authorize(ROLES.UMKM),
   requireActiveUmkm,
-  sintesaController.checkEligibility
+  sintesaController.checkEligibility,
 );
 
 // Pengajuan Sintesa saya (UMKM)
-router.get(
-  '/mine',
-  authenticate,
-  authorize(ROLES.UMKM),
-  sintesaController.getMine
-);
+router.get('/mine', authenticate, authorize(ROLES.UMKM), sintesaController.getMine);
 
 // Buat pengajuan baru (UMKM)
 router.post(
@@ -43,55 +37,70 @@ router.post(
   authenticate,
   authorize(ROLES.UMKM),
   requireActiveUmkm,
-  sintesaController.create
+  sintesaController.create,
 );
 
 // Antrean semua pengajuan Sintesa (Staf, Kabid)
-router.get(
-  '/',
-  authenticate,
-  authorize(ROLES.STAF, ROLES.KABID),
-  sintesaController.listAll
-);
+router.get('/', authenticate, authorize(ROLES.STAF, ROLES.KABID), sintesaController.listAll);
 
 // Detail pengajuan
 router.get(
   '/:id',
   authenticate,
   authorize(ROLES.UMKM, ROLES.STAF, ROLES.KABID),
-  sintesaController.getById
+  sintesaController.getById,
 );
 
 // Batalkan pengajuan (UMKM)
+router.post('/:id/batalkan', authenticate, authorize(ROLES.UMKM), sintesaController.cancel);
+
+// ACC desain secara daring oleh UMKM -> otomatis masuk produksi cetak!
 router.post(
-  '/:id/batalkan',
+  '/:id/acc-desain',
   authenticate,
   authorize(ROLES.UMKM),
-  sintesaController.cancel
+  requireActiveUmkm,
+  sintesaController.approveDesign,
 );
 
-// Atur jadwal konsultasi (Staf, Kabid)
+// Atur jadwal konsultasi tatap muka (Staf, Kabid - opsional bila tatap_muka)
 router.post(
   '/:id/jadwal',
   authenticate,
   authorize(ROLES.STAF, ROLES.KABID),
-  sintesaController.setSchedule
+  sintesaController.setSchedule,
 );
 
-// Tetapkan desainer & potong kuota cetak (Staf, Kabid)
+// Tetapkan desainer, kirim proofing & potong kuota cetak (Staf, Kabid)
 router.post(
   '/:id/desainer',
   authenticate,
   authorize(ROLES.STAF, ROLES.KABID),
-  sintesaController.setDesigner
+  sintesaController.setDesigner,
 );
 
-// Selesai (Staf, Kabid)
+// Masuk proses cetak & produksi packaging (Staf, Kabid)
+router.post(
+  '/:id/produksi',
+  authenticate,
+  authorize(ROLES.STAF, ROLES.KABID),
+  sintesaController.startProduction,
+);
+
+// Tandai Lolos Quality Control Manajer & Siap Diambil di Front Office (Staf, Kabid)
+router.post(
+  '/:id/siap-diambil',
+  authenticate,
+  authorize(ROLES.STAF, ROLES.KABID),
+  sintesaController.markReadyForPickup,
+);
+
+// Penyerahan produk kemasan selesai (Staf, Kabid)
 router.post(
   '/:id/selesai',
   authenticate,
   authorize(ROLES.STAF, ROLES.KABID),
-  sintesaController.complete
+  sintesaController.complete,
 );
 
 // Tolak dengan alasan (Staf, Kabid)
@@ -99,7 +108,7 @@ router.post(
   '/:id/tolak',
   authenticate,
   authorize(ROLES.STAF, ROLES.KABID),
-  sintesaController.reject
+  sintesaController.reject,
 );
 
 export default router;

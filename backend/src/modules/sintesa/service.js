@@ -1,6 +1,6 @@
 // ============================================================================
 // [PBI-14] Service Sintesa (backend/src/modules/sintesa/service.js)
-// PIC: Fariz | Layanan Rumah Kemasan Gratis Sintesa Dinkop UKM Lebak
+// Rekayasa Proses Bisnis (BPR) Digital SOP Rumah Kemasan SINTESA Dinkop Lebak
 // ============================================================================
 
 import SintesaRequest from '../../models/SintesaRequest.js';
@@ -37,17 +37,21 @@ export const sintesaService = {
   async checkEligibility(userId) {
     const profile = await BusinessProfile.findOne({ userId });
     if (!profile) {
-      return { eligible: false, message: 'Profil usaha belum dilengkapi', products: [] };
+      return {
+        eligible: false,
+        reasons: ['Profil usaha belum dilengkapi.'],
+        message: 'Profil usaha belum dilengkapi',
+        products: [],
+        eligibleProducts: [],
+      };
     }
 
-    // 1. Cek NIB Valid
     const hasValidNib = await LegalDocument.exists({
       businessId: profile._id,
       jenis: 'nib',
       $or: [{ statusVerifikasi: 'valid' }, { status: 'valid' }],
     });
 
-    // 2. Cek Batas 1 Pengajuan Per Tahun
     const tahun = new Date().getFullYear();
     const alreadyAppliedThisYear = await SintesaRequest.exists({
       businessId: profile._id,
@@ -55,20 +59,35 @@ export const sintesaService = {
       status: { $nin: ['ditolak', 'dibatalkan'] },
     });
 
-    // 3. Ambil Produk Terkurasi
     const curatedProducts = await Product.find({
       businessId: profile._id,
       statusKurasi: 'terkurasi',
     }).select('nama kategori subKomoditas satuan gradeKurasi');
 
-    const eligible = hasValidNib && !alreadyAppliedThisYear && curatedProducts.length > 0;
+    const eligible = Boolean(hasValidNib && !alreadyAppliedThisYear && curatedProducts.length > 0);
+    const reasons = [];
+    if (!hasValidNib) reasons.push('Dokumen NIB belum berstatus Valid dari verifikator dinas.');
+    if (alreadyAppliedThisYear) {
+      reasons.push('Unit usaha Anda sudah memanfaatkan jatah 1x fasilitasi Sintesa pada tahun ini.');
+    }
+    if (curatedProducts.length === 0) {
+      reasons.push('Belum memiliki produk yang lulus kurasi resmi dinas (Grade A/B).');
+    }
 
     return {
       eligible,
       hasValidNib: Boolean(hasValidNib),
       alreadyAppliedThisYear: Boolean(alreadyAppliedThisYear),
       curatedProductsCount: curatedProducts.length,
+      profil: {
+        namaUsaha: profile.namaUsaha,
+        kecamatan: profile.kecamatan,
+        nib: profile.nib,
+        waUsaha: profile.waUsaha,
+      },
       products: curatedProducts,
+      eligibleProducts: curatedProducts,
+      reasons,
       message: !hasValidNib
         ? 'Dokumen NIB belum berstatus valid dari dinas'
         : alreadyAppliedThisYear
@@ -80,9 +99,20 @@ export const sintesaService = {
   },
 
   /**
-   * AC-14-02: Pengajuan Layanan Desain Kemasan Baru
+   * Tahap 1 Digital: Pengajuan & Brief Konsultasi Digital (memangkas antrean fisik Front Office)
    */
-  async createRequest({ businessId, productId, jenisFasilitasi, kondisiKemasan, targetPasar, fotoKemasan = [], usulanJadwal, userId }) {
+  async createRequest({
+    businessId,
+    productId,
+    jenisFasilitasi,
+    metodeKonsultasi = 'daring',
+    spesifikasiKemasan,
+    kondisiKemasan,
+    targetPasar,
+    fotoKemasan = [],
+    usulanJadwal,
+    userId,
+  }) {
     const eligibility = await this.checkEligibility(userId);
     if (!eligibility.eligible) {
       throw new AppError(eligibility.message, 422);
@@ -93,10 +123,15 @@ export const sintesaService = {
       throw new AppError('Produk yang dipilih belum lulus kurasi resmi', 422);
     }
 
-    const tglUsulan = new Date(usulanJadwal);
-    const minDate = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
-    if (tglUsulan < minDate) {
-      throw new AppError('Usulan jadwal konsultasi minimal 3 hari kerja ke depan', 422);
+    let tglUsulan = new Date();
+    if (usulanJadwal) {
+      tglUsulan = new Date(usulanJadwal);
+      if (metodeKonsultasi === 'tatap_muka') {
+        const minDate = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+        if (tglUsulan < minDate) {
+          throw new AppError('Usulan jadwal tatap muka minimal 2 hari ke depan', 422);
+        }
+      }
     }
 
     const tahun = new Date().getFullYear();
@@ -108,6 +143,13 @@ export const sintesaService = {
       productId,
       tahun,
       jenisFasilitasi,
+      metodeKonsultasi,
+      spesifikasiKemasan: {
+        jenisBahan:
+          spesifikasiKemasan?.jenisBahan || 'Standing Pouch Aluminium Foil + Ziplock',
+        ukuranKemasan: spesifikasiKemasan?.ukuranKemasan || '250g (14x22 cm)',
+        jumlahCetak: Number(spesifikasiKemasan?.jumlahCetak) || 500,
+      },
       kondisiKemasan,
       targetPasar,
       fotoKemasan,
@@ -118,17 +160,20 @@ export const sintesaService = {
           at: new Date(),
           oleh: userId,
           status: 'diajukan',
-          catatan: 'Pengajuan fasilitasi kemasan baru dikirimkan oleh UMKM',
+          catatan:
+            metodeKonsultasi === 'daring'
+              ? 'Brief pemesanan kemasan diterima digital (tanpa antre Front Office)'
+              : 'Pengajuan diterima digital dengan permohonan sesi konsultasi tatap muka',
         },
       ],
     });
 
     await auditLog.write({
-      userId,
+      actorId: userId,
       action: 'SINTESA_REQUEST_CREATED',
-      resource: 'SintesaRequest',
-      resourceId: reqDoc._id,
-      details: { kode, jenisFasilitasi },
+      entity: 'SintesaRequest',
+      entityId: reqDoc._id,
+      meta: { kode, jenisFasilitasi, metodeKonsultasi },
     });
 
     return reqDoc;
@@ -145,7 +190,7 @@ export const sintesaService = {
 
   async getById(id, user) {
     const doc = await SintesaRequest.findById(id)
-      .populate('businessId', 'namaUsaha kecamatan namaPemilik waUsaha')
+      .populate('businessId', 'namaUsaha kecamatan nib waUsaha')
       .populate('productId', 'nama kategori satuan gradeKurasi');
 
     if (!doc) throw new AppError('Dokumen pengajuan Sintesa tidak ditemukan', 404);
@@ -173,7 +218,7 @@ export const sintesaService = {
       at: new Date(),
       oleh: userId,
       status: 'dibatalkan',
-      catatan: 'Dibatalkan mandiri oleh Pelaku UMKM',
+      catatan: 'Dibatalkan mandiri oleh Pelaku UMKM sebelum masuk desain/produksi',
     });
     await doc.save();
 
@@ -185,14 +230,23 @@ export const sintesaService = {
     if (status) filter.status = status;
 
     return SintesaRequest.find(filter)
-      .populate('businessId', 'namaUsaha kecamatan namaPemilik waUsaha')
-      .populate('productId', 'nama kategori satuan')
+      .populate('businessId', 'namaUsaha kecamatan nib waUsaha')
+      .populate('productId', 'nama kategori satuan gradeKurasi')
       .sort({ createdAt: -1 });
   },
 
+  /**
+   * Opsional bila UMKM memilih konsultasi tatap muka (SOP Tahap 02)
+   */
   async setSchedule(id, { jadwalFinal }, stafId) {
     const doc = await SintesaRequest.findById(id);
     if (!doc) throw new AppError('Dokumen tidak ditemukan', 404);
+    if (!['diajukan', 'dijadwalkan'].includes(doc.status)) {
+      throw new AppError(
+        `Penjadwalan tidak dapat dilakukan pada status '${doc.status}'`,
+        409,
+      );
+    }
 
     doc.status = 'dijadwalkan';
     doc.jadwalFinal = new Date(jadwalFinal);
@@ -200,68 +254,244 @@ export const sintesaService = {
       at: new Date(),
       oleh: stafId,
       status: 'dijadwalkan',
-      catatan: `Jadwal konsultasi tatap muka ditetapkan pada ${new Date(jadwalFinal).toLocaleString('id-ID')}`,
+      catatan: `Sesi konsultasi ditetapkan pada ${new Date(jadwalFinal).toLocaleDateString('id-ID')}`,
     });
     await doc.save();
 
     await auditLog.write({
-      userId: stafId,
+      actorId: stafId,
       action: 'SINTESA_SCHEDULED',
-      resource: 'SintesaRequest',
-      resourceId: doc._id,
-      details: { kode: doc.kode, jadwalFinal },
+      entity: 'SintesaRequest',
+      entityId: doc._id,
+      meta: { kode: doc.kode, jadwalFinal },
     });
 
     return doc;
   },
 
   /**
-   * AC-14-08: Penetapan Desainer & Pemotongan Kuota Subsidi Cetak Atomik
+   * Tahap 2 Digital (SOP Tahap 03 - Estimasi 1-4 Jam):
+   * Penetapan Desainer + Draf Proofing Digital & Pemotongan Kuota Subsidi Atomik.
+   * Dapat langsung dipicu dari 'diajukan' (jalur cepat digital), 'dijadwalkan', atau pembaruan draf pada 'desain_dikerjakan'.
    */
-  async setDesigner(id, { desainerNama }, stafId) {
+  async setDesigner(id, { desainerNama, tautanDesain, catatanDesainer }, stafId) {
     const doc = await SintesaRequest.findById(id);
     if (!doc) throw new AppError('Dokumen tidak ditemukan', 404);
+    if (!['diajukan', 'dijadwalkan', 'desain_dikerjakan'].includes(doc.status)) {
+      throw new AppError(
+        `Desainer tidak dapat diubah karena pesanan sudah berada pada status '${doc.status}'`,
+        409,
+      );
+    }
 
     const tahun = doc.tahun || new Date().getFullYear();
 
-    // POTONG KUOTA SUBSIDI CETAK ATOMIK
-    const q = await SintesaQuota.findOneAndUpdate(
-      { tahun, $expr: { $lt: ['$terpakai', '$total'] } },
-      { $inc: { terpakai: 1 } },
-      { new: true }
-    );
+    // Potong kuota hanya 1 kali saat pertama kali masuk tahap desain
+    if (['diajukan', 'dijadwalkan'].includes(doc.status)) {
+      const q = await SintesaQuota.findOneAndUpdate(
+        { tahun, $expr: { $lt: ['$terpakai', '$total'] } },
+        { $inc: { terpakai: 1 } },
+        { new: true },
+      );
 
-    if (!q) {
-      throw new AppError('Kuota subsidi cetak kemasan dinas tahun ini sudah habis', 409);
+      if (!q) {
+        throw new AppError('Kuota subsidi cetak kemasan dinas tahun ini sudah habis', 409);
+      }
     }
 
     doc.status = 'desain_dikerjakan';
     doc.desainerNama = desainerNama;
+    if (tautanDesain !== undefined) doc.tautanDesain = tautanDesain;
+    if (catatanDesainer !== undefined) doc.catatanDesainer = catatanDesainer;
+
     doc.timeline.push({
       at: new Date(),
       oleh: stafId,
       status: 'desain_dikerjakan',
-      catatan: `Proses desain kemasan ditugaskan kepada desainer Rumah Kemasan: ${desainerNama}`,
+      catatan: `Desain kemasan dikerjakan oleh ${desainerNama} (SLA SOP: 1–4 jam).${
+        catatanDesainer ? ` Catatan draf: ${catatanDesainer}` : ''
+      }`,
     });
     await doc.save();
 
     await auditLog.write({
-      userId: stafId,
+      actorId: stafId,
       action: 'SINTESA_DESIGN_ASSIGNED',
-      resource: 'SintesaRequest',
-      resourceId: doc._id,
-      details: { kode: doc.kode, desainerNama },
+      entity: 'SintesaRequest',
+      entityId: doc._id,
+      meta: { kode: doc.kode, desainerNama },
     });
 
     return doc;
   },
 
-  async completeRequest(id, { catatanHasil }, stafId) {
+  /**
+   * ACC Desain secara Daring oleh UMKM (tanpa harus datang fisik ke kantor!)
+   * Otomatis meneruskan antrean ke Ruang Cetak & Produksi Packaging (SOP Tahap 04-05).
+   */
+  async approveDesignByUmkm(id, { catatanAcc }, userId) {
+    const profile = await BusinessProfile.findOne({ userId });
     const doc = await SintesaRequest.findById(id);
     if (!doc) throw new AppError('Dokumen tidak ditemukan', 404);
 
+    if (!profile || String(doc.businessId) !== String(profile._id)) {
+      throw new AppError('Anda bukan pemilik pengajuan ini', 403);
+    }
+    if (doc.status !== 'desain_dikerjakan') {
+      throw new AppError('ACC desain hanya dapat dilakukan saat status Desain Dikerjakan', 409);
+    }
+
+    const prevProduksi = doc.produksiInfo?.toObject
+      ? doc.produksiInfo.toObject()
+      : doc.produksiInfo || {};
+
+    doc.accDesainAt = new Date();
+    doc.status = 'produksi_qc';
+    doc.produksiInfo = {
+      ...prevProduksi,
+      operatorCetak: prevProduksi.operatorCetak || 'Unit Mesin Cetak Rotogravure/Digital SINTESA',
+      operatorPackaging: prevProduksi.operatorPackaging || 'Unit Finishing Packaging SINTESA',
+      estimasiSelesai: new Date(Date.now() + 4 * 24 * 60 * 60 * 1000),
+    };
+    doc.timeline.push({
+      at: new Date(),
+      oleh: userId,
+      status: 'produksi_qc',
+      catatan: `Desain di-ACC secara daring oleh UMKM${
+        catatanAcc ? ` ("${catatanAcc}")` : ''
+      }. Otomatis masuk antrean Mesin Cetak & Produksi Packaging.`,
+    });
+    await doc.save();
+
+    await auditLog.write({
+      actorId: userId,
+      action: 'SINTESA_DESIGN_APPROVED_ONLINE',
+      entity: 'SintesaRequest',
+      entityId: doc._id,
+      meta: { kode: doc.kode },
+    });
+
+    return doc;
+  },
+
+  /**
+   * Tahap 3 Digital (SOP Tahap 04 Cetak 1-4 Jam & Tahap 05 Produksi Packaging 3-7 Jam):
+   * Staf memasukkan ke antrean Cetak & Produksi Packaging
+   */
+  async startProduction(id, { operatorCetak, operatorPackaging, estimasiHari = 4 }, stafId) {
+    const doc = await SintesaRequest.findById(id);
+    if (!doc) throw new AppError('Dokumen tidak ditemukan', 404);
+    if (!['desain_dikerjakan', 'produksi_qc'].includes(doc.status)) {
+      throw new AppError(
+        `Proses cetak & produksi hanya dapat dimulai dari tahap desain (status saat ini: '${doc.status}')`,
+        409,
+      );
+    }
+
+    const prevProduksi = doc.produksiInfo?.toObject
+      ? doc.produksiInfo.toObject()
+      : doc.produksiInfo || {};
+
+    doc.status = 'produksi_qc';
+    if (!doc.accDesainAt) doc.accDesainAt = new Date();
+    doc.produksiInfo = {
+      ...prevProduksi,
+      operatorCetak: operatorCetak || 'Unit Mesin Cetak SINTESA',
+      operatorPackaging: operatorPackaging || 'Unit Finishing Packaging SINTESA',
+      estimasiSelesai: new Date(Date.now() + Number(estimasiHari || 4) * 24 * 60 * 60 * 1000),
+    };
+    doc.timeline.push({
+      at: new Date(),
+      oleh: stafId,
+      status: 'produksi_qc',
+      catatan: `Masuk antrean Cetak (${doc.produksiInfo.operatorCetak}, SLA 1–4 jam) & Produksi Packaging (${doc.produksiInfo.operatorPackaging}, SLA 3–7 jam).`,
+    });
+    await doc.save();
+
+    await auditLog.write({
+      actorId: stafId,
+      action: 'SINTESA_PRODUCTION_STARTED',
+      entity: 'SintesaRequest',
+      entityId: doc._id,
+      meta: { kode: doc.kode, operatorCetak, operatorPackaging },
+    });
+
+    return doc;
+  },
+
+  /**
+   * Tahap 4A Digital (SOP Tahap 06 Quality Control Manajer 1-3 Jam):
+   * Menandai Lolos QC & mengirim notifikasi Siap Diambil di Front Office (UMKM cukup datang 1x!)
+   */
+  async markReadyForPickup(id, { qcManajerNama, catatanQc }, stafId) {
+    const doc = await SintesaRequest.findById(id);
+    if (!doc) throw new AppError('Dokumen tidak ditemukan', 404);
+    if (!['produksi_qc', 'desain_dikerjakan'].includes(doc.status)) {
+      throw new AppError(
+        `Verifikasi Lolos QC tidak dapat dilakukan pada status '${doc.status}'`,
+        409,
+      );
+    }
+
+    const prevProduksi = doc.produksiInfo?.toObject
+      ? doc.produksiInfo.toObject()
+      : doc.produksiInfo || {};
+
+    doc.status = 'siap_diambil';
+    if (!doc.accDesainAt) doc.accDesainAt = new Date();
+    doc.produksiInfo = {
+      ...prevProduksi,
+      qcManajerNama: qcManajerNama || 'Manajer QC Rumah Kemasan SINTESA',
+      qcPassedAt: new Date(),
+      catatanQc: catatanQc || 'Cetakan presisi, warna sesuai, segel kemasan rapat (Lolos QC).',
+    };
+    doc.timeline.push({
+      at: new Date(),
+      oleh: stafId,
+      status: 'siap_diambil',
+      catatan: `Lolos Quality Control oleh ${doc.produksiInfo.qcManajerNama}. Produk kemasan (${
+        doc.spesifikasiKemasan?.jumlahCetak || 500
+      } pcs) SIAP DIAMBIL di Front Office Rumah Kemasan.`,
+    });
+    await doc.save();
+
+    await auditLog.write({
+      actorId: stafId,
+      action: 'SINTESA_QC_PASSED_READY',
+      entity: 'SintesaRequest',
+      entityId: doc._id,
+      meta: { kode: doc.kode, qcManajerNama: doc.produksiInfo.qcManajerNama },
+    });
+
+    return doc;
+  },
+
+  /**
+   * Tahap 4B Digital (SOP Penyerahan Produk Kemasan oleh Front Office):
+   * Serah terima fisik 1 kali kunjungan selesai.
+   */
+  async completeRequest(id, { catatanHasil, diserahkanOleh }, stafId) {
+    const doc = await SintesaRequest.findById(id);
+    if (!doc) throw new AppError('Dokumen tidak ditemukan', 404);
+    if (!['siap_diambil', 'produksi_qc', 'desain_dikerjakan'].includes(doc.status)) {
+      throw new AppError(
+        `Penyerahan kemasan tidak dapat dicatat pada status '${doc.status}'`,
+        409,
+      );
+    }
+
+    const prevProduksi = doc.produksiInfo?.toObject
+      ? doc.produksiInfo.toObject()
+      : doc.produksiInfo || {};
+
     doc.status = 'selesai';
-    doc.catatanHasil = catatanHasil || 'Desain kemasan telah disetujui (ACC cetak) oleh pelaku usaha';
+    doc.catatanHasil =
+      catatanHasil || 'Produk kemasan telah lolos QC dan diserahkan kepada pelaku UMKM di Front Office.';
+    doc.produksiInfo = {
+      ...prevProduksi,
+      diserahkanOleh: diserahkanOleh || 'Front Office Rumah Kemasan SINTESA',
+      diserahkanAt: new Date(),
+    };
     doc.timeline.push({
       at: new Date(),
       oleh: stafId,
@@ -271,11 +501,11 @@ export const sintesaService = {
     await doc.save();
 
     await auditLog.write({
-      userId: stafId,
+      actorId: stafId,
       action: 'SINTESA_COMPLETED',
-      resource: 'SintesaRequest',
-      resourceId: doc._id,
-      details: { kode: doc.kode },
+      entity: 'SintesaRequest',
+      entityId: doc._id,
+      meta: { kode: doc.kode },
     });
 
     return doc;
@@ -284,6 +514,12 @@ export const sintesaService = {
   async rejectRequest(id, { alasan }, stafId) {
     const doc = await SintesaRequest.findById(id);
     if (!doc) throw new AppError('Dokumen tidak ditemukan', 404);
+    if (!['diajukan', 'dijadwalkan'].includes(doc.status)) {
+      throw new AppError(
+        `Pengajuan pada status '${doc.status}' sudah diproses dan tidak dapat ditolak`,
+        409,
+      );
+    }
 
     doc.status = 'ditolak';
     doc.alasanTolak = alasan || 'Tidak memenuhi kriteria fasilitasi';
@@ -296,11 +532,11 @@ export const sintesaService = {
     await doc.save();
 
     await auditLog.write({
-      userId: stafId,
+      actorId: stafId,
       action: 'SINTESA_REJECTED',
-      resource: 'SintesaRequest',
-      resourceId: doc._id,
-      details: { kode: doc.kode, alasan },
+      entity: 'SintesaRequest',
+      entityId: doc._id,
+      meta: { kode: doc.kode, alasan },
     });
 
     return doc;

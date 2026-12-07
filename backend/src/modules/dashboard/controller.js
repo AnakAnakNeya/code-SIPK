@@ -16,10 +16,34 @@ export const dashboardController = {
     }
   },
 
+  async exportDinas(req, res, next) {
+    try {
+      const buffer = await dashboardService.exportDinasExcel();
+      const filename = `Rekapitulasi_Dasbor_Dinas_Lebak_${Date.now()}.xlsx`;
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      return res.send(buffer);
+    } catch (err) {
+      next(err);
+    }
+  },
+
   async getUmkm(req, res, next) {
     try {
       const data = await dashboardService.getUmkmSummary(req.user.id);
       return sendSuccess(res, 200, 'Ringkasan dasbor UMKM berhasil diambil', data);
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async getMitra(req, res, next) {
+    try {
+      const data = await dashboardService.getMitraSummary(req.user.id);
+      return sendSuccess(res, 200, 'Ringkasan dasbor mitra berhasil diambil', data);
     } catch (err) {
       next(err);
     }

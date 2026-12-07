@@ -315,10 +315,59 @@ describe('Sprint 3: Event, Forum, Sintesa, Dasbor, dan Manajemen Akun', () => {
     assert.equal(resQuota.body.data.sisa, 79);
   });
 
+  test('PBI-14: UMKM menyetujui desain secara daring (ACC) & staf menandai Lolos QC Siap Diambil', async () => {
+    const resAcc = await request(app)
+      .post(`/api/v1/sintesa/${createdSintesaId}/acc-desain`)
+      .set('Cookie', umkmCookie)
+      .send({ catatanAcc: 'Warna dan informasi label sudah sesuai, silakan naik cetak.' });
+
+    assert.equal(resAcc.status, 200);
+    assert.equal(resAcc.body.data.status, 'produksi_qc');
+    assert.ok(resAcc.body.data.accDesainAt);
+
+    const resQc = await request(app)
+      .post(`/api/v1/sintesa/${createdSintesaId}/siap-diambil`)
+      .set('Cookie', stafCookie)
+      .send({
+        qcManajerNama: 'H. Deden Suryana (Manajer QC SINTESA)',
+        catatanQc: '500 pcs kemasan lolos uji mutu, siap diambil di Front Office.',
+      });
+
+    assert.equal(resQc.status, 200);
+    assert.equal(resQc.body.data.status, 'siap_diambil');
+  });
+
+  test('PBI-14: Front Office mencatat penyerahan kemasan (selesai) & menolak transisi mundur ilegal (409)', async () => {
+    // Penolakan ilegal saat sudah di tahap siap_diambil harus ditolak 409
+    const resIllegalReject = await request(app)
+      .post(`/api/v1/sintesa/${createdSintesaId}/tolak`)
+      .set('Cookie', stafCookie)
+      .send({ alasan: 'Coba tolak setelah lolos QC' });
+    assert.equal(resIllegalReject.status, 409);
+
+    // Serah terima selesai di Front Office
+    const resDone = await request(app)
+      .post(`/api/v1/sintesa/${createdSintesaId}/selesai`)
+      .set('Cookie', stafCookie)
+      .send({
+        diserahkanOleh: 'Front Office Rumah Kemasan SINTESA',
+        catatanHasil: '500 pcs kemasan diterima langsung oleh pemilik UMKM.',
+      });
+    assert.equal(resDone.status, 200);
+    assert.equal(resDone.body.data.status, 'selesai');
+
+    // Mengubah desainer setelah selesai harus ditolak 409
+    const resIllegalDesigner = await request(app)
+      .post(`/api/v1/sintesa/${createdSintesaId}/desainer`)
+      .set('Cookie', stafCookie)
+      .send({ desainerNama: 'Desainer Lain' });
+    assert.equal(resIllegalDesigner.status, 409);
+  });
+
   // ==========================================
   // PBI-15: Dasbor Analitik Dinas & UMKM
   // ==========================================
-  test('PBI-15: Staf mengakses dasbor analitik dinas (4 KPI & sebaran kecamatan)', async () => {
+  test('PBI-15: Staf mengakses dasbor analitik dinas (4 KPI, sebaran kecamatan, & sensus Dinkop 141.436)', async () => {
     const res = await request(app)
       .get('/api/v1/dashboard/dinas?periode=30d')
       .set('Cookie', stafCookie);
@@ -327,8 +376,12 @@ describe('Sprint 3: Event, Forum, Sintesa, Dasbor, dan Manajemen Akun', () => {
     assert.ok(res.body.data.kpi);
     assert.equal(res.body.data.kpi.umkmTerdaftar, 1);
     assert.equal(res.body.data.kpi.produkLolosKurasi, 1);
+    assert.equal(res.body.data.kpi.antreanSintesa, 0); // sudah selesai diserahkan di Front Office
     assert.ok(Array.isArray(res.body.data.sebaranKecamatan));
     assert.ok(Array.isArray(res.body.data.agendaEvent));
+    assert.equal(res.body.data.sensusDinkop.totalUmkm, 141436);
+    assert.equal(res.body.data.sensusDinkop.izinNib.berNib, 428);
+    assert.equal(res.body.data.sensusDinkop.sektorKbli.length, 17);
   });
 
   test('PBI-15: UMKM mengakses ringkasan dasbor personal', async () => {
