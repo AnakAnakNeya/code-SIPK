@@ -2,6 +2,7 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
+import path from 'node:path';
 import { env } from './config/env.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import authRoutes from './modules/auth/routes.js';
@@ -31,6 +32,18 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
   // Catatan: folder uploads/private TIDAK diserve statis (hanya lewat endpoint ber-otorisasi).
+
+  // [PBI-03/PBI-05] Foto produk publik (WebP hasil kompresi) di /uploads/products/...
+  // Hanya folder uploads/public yang dibuka. Nama file UUID dan tidak pernah berubah,
+  // jadi aman di-cache. CORP cross-origin agar <img> dari frontend beda port/domain tetap tampil.
+  app.use(
+    '/uploads',
+    (req, res, next) => {
+      res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+      next();
+    },
+    express.static(path.resolve('uploads/public'), { index: false, dotfiles: 'deny', maxAge: '7d' }),
+  );
 
   const api = express.Router();
   api.get('/health', (req, res) =>
