@@ -56,10 +56,10 @@ export function RfqDinasPage() {
     try {
       if (activeTab === 'harga_acuan') {
         const res = await api.get('/reference-prices');
-        setReferencePrices(res.data.data || []);
+        setReferencePrices(res.data || []);
       } else {
         const res = await api.get(`/rfq-verifikasi?tab=${activeTab}`);
-        setRfqs(res.data.data || []);
+        setRfqs(res.data || []);
       }
     } catch (err) {
       console.error(err);
@@ -87,11 +87,10 @@ export function RfqDinasPage() {
         hargaAcuan: Number(hargaPenyesuaian),
         alasanHarga,
       });
-      alert('RFQ berhasil disetujui dan disebarkan ke pelaku UMKM!');
       setSelectedRfq(null);
       fetchRfqs();
     } catch (err) {
-      alert(err.response?.data?.error?.message || 'Gagal menyetujui RFQ');
+      alert(err.message || 'Gagal menyetujui RFQ');
     } finally {
       setSubmitting(false);
     }
@@ -107,11 +106,10 @@ export function RfqDinasPage() {
       await api.post(`/rfq/${selectedRfq._id}/tolak`, {
         catatan: catatanTolak,
       });
-      alert('RFQ telah ditolak dengan catatan resmi.');
       setSelectedRfq(null);
       fetchRfqs();
     } catch (err) {
-      alert(err.response?.data?.error?.message || 'Gagal menolak RFQ');
+      alert(err.message || 'Gagal menolak RFQ');
     } finally {
       setSubmitting(false);
     }
@@ -121,26 +119,24 @@ export function RfqDinasPage() {
     if (!confirm('Validasi kuota 100% dan terbitkan dokumen Purchase Order resmi berkop dinas?')) return;
     setSubmitting(true);
     try {
-      const res = await api.post(`/rfq/${rfqId}/terbitkan-po`);
-      alert('Purchase Order resmi berhasil diterbitkan!');
+      await api.post(`/rfq/${rfqId}/terbitkan-po`);
       fetchRfqs();
       setActivePoRfqId(rfqId);
     } catch (err) {
-      alert(err.response?.data?.error?.message || 'Gagal menerbitkan PO');
+      alert(err.message || 'Gagal menerbitkan PO');
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleCancelAllocation = async (rfqId, allocId) => {
-    const alasan = prompt('Masukkan alasan pembatalan alokasi oleh dinas:');
+    const alasan = prompt('Masukkan alasan pembatalan alokasi oleh dinas (minimal 5 karakter):');
     if (!alasan) return;
     try {
       await api.post(`/rfq/${rfqId}/alokasi/${allocId}/batalkan`, { alasan });
-      alert('Alokasi berhasil dibatalkan dan kuota dikembalikan ke antrean terbuka.');
       fetchRfqs();
     } catch (err) {
-      alert(err.response?.data?.error?.message || 'Gagal membatalkan alokasi');
+      alert(err.message || 'Gagal membatalkan alokasi');
     }
   };
 
@@ -153,11 +149,10 @@ export function RfqDinasPage() {
         satuan: refPriceForm.satuan,
         harga: Number(refPriceForm.harga),
       });
-      alert('Harga acuan resmi berhasil disimpan!');
       setModalRefPriceOpen(false);
       fetchRfqs();
     } catch (err) {
-      alert(err.response?.data?.error?.message || 'Gagal menyimpan harga acuan');
+      alert(err.message || 'Gagal menyimpan harga acuan');
     } finally {
       setSubmitting(false);
     }

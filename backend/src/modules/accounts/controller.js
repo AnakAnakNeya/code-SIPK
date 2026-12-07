@@ -20,6 +20,10 @@ const updateStatusSchema = z.object({
   alasan: z.string().optional(),
 });
 
+const updateRoleSchema = z.object({
+  role: z.enum(['staf', 'mitra']),
+});
+
 export const accountController = {
   async listUsers(req, res, next) {
     try {
@@ -51,6 +55,16 @@ export const accountController = {
       const body = updateStatusSchema.parse(req.body);
       const data = await accountService.updateStatus(req.params.id, body, req.user.id);
       return sendSuccess(res, 200, 'Status akun berhasil diperbarui', data);
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async updateRole(req, res, next) {
+    try {
+      const body = updateRoleSchema.parse(req.body);
+      const data = await accountService.updateRole(req.params.id, body, req.user.id);
+      return sendSuccess(res, 200, 'Peran akun berhasil diperbarui', data);
     } catch (err) {
       next(err);
     }

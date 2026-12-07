@@ -63,7 +63,7 @@ export function EventUmkmPage() {
 
   const fetchMyProducts = async () => {
     try {
-      const res = await api.get('/products');
+      const res = await api.get('/products/mine');
       const prods = res.data?.items || res.data || [];
       setMyProducts(prods.filter((p) => p.statusKurasi === 'terkurasi'));
     } catch (err) {
@@ -496,11 +496,11 @@ export function EventUmkmPage() {
                 className="w-full text-xs px-3 py-2.5 rounded-lg border border-slate-300 focus:outline-navy-900"
               >
                 <option value="">-- Pilih Produk Terkurasi --</option>
-                {myProducts.map((p) => (
-                  <option key={p._id} value={p._id}>
-                    {p.nama} (Grade {p.grade || 'B'})
-                  </option>
-                ))}
+                  {myProducts.map((p) => (
+                    <option key={p._id} value={p._id}>
+                      {p.nama} (Grade {p.gradeKurasi || 'A'})
+                    </option>
+                  ))}
               </select>
             )}
           </div>

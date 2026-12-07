@@ -97,6 +97,14 @@ router.get(
   eventsController.getParticipants
 );
 
+// Ekspor peserta event ke Excel (Staf, Kabid)
+router.get(
+  '/:id/peserta/export',
+  authenticate,
+  authorize(ROLES.STAF, ROLES.KABID),
+  eventsController.exportParticipants
+);
+
 // Verifikasi peserta (Staf, Kabid)
 router.patch(
   '/:id/peserta/:regId',

@@ -4,6 +4,7 @@
 // ============================================================================
 
 import mongoose from 'mongoose';
+import ExcelJS from 'exceljs';
 import Event from '../../models/Event.js';
 import EventRegistration from '../../models/EventRegistration.js';
 import Product from '../../models/Product.js';
@@ -280,9 +281,70 @@ export const eventsService = {
    */
   async getParticipants(eventId) {
     return EventRegistration.find({ eventId })
-      .populate('businessId', 'namaUsaha kecamatan namaPemilik waUsaha')
-      .populate('productId', 'nama kategori satuan gradeKurasi')
+      .populate('userId', 'nama email noHp')
+      .populate('businessId', 'namaUsaha kecamatan nib waUsaha')
+      .populate('productId', 'nama kategori satuan statusKurasi gradeKurasi')
       .sort({ createdAt: 1 });
+  },
+
+  /**
+   * Ekspor Daftar Peserta Event ke Excel (.xlsx)
+   */
+  async exportParticipantsExcel(eventId) {
+    const event = await Event.findById(eventId).lean();
+    if (!event) throw new AppError('Event tidak ditemukan', 404);
+
+    const list = await this.getParticipants(eventId);
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = 'SIPK-Lebak - Dinas Koperasi & UKM Kab. Lebak';
+
+    const ws = workbook.addWorksheet('Peserta Event');
+    ws.mergeCells('A1:G1');
+    ws.getCell('A1').value = `DAFTAR PESERTA STAN: ${event.nama.toUpperCase()}`;
+    ws.getCell('A1').font = { bold: true, size: 12, color: { argb: 'FF0F2A4F' } };
+
+    ws.mergeCells('A2:G2');
+    ws.getCell('A2').value = `Lokasi: ${event.lokasi} | Kuota Terisi: ${event.terisi}/${event.kuota}`;
+    ws.getCell('A2').font = { italic: true, size: 10 };
+    ws.addRow([]);
+
+    const header = ws.addRow([
+      'No',
+      'Nama Unit Usaha',
+      'Pemilik Usaha',
+      'Kontak / WhatsApp',
+      'Kecamatan',
+      'Produk Dipamerkan',
+      'Status Stan',
+    ]);
+    header.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    header.eachCell((c) => {
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F2A4F' } };
+    });
+
+    list.forEach((reg, idx) => {
+      ws.addRow([
+        idx + 1,
+        reg.businessId?.namaUsaha || '-',
+        reg.userId?.nama || '-',
+        reg.businessId?.waUsaha || reg.userId?.noHp || '-',
+        reg.businessId?.kecamatan || '-',
+        reg.productId?.nama || '-',
+        (reg.status || '').toUpperCase(),
+      ]);
+    });
+
+    ws.columns = [
+      { width: 6 },
+      { width: 28 },
+      { width: 24 },
+      { width: 18 },
+      { width: 18 },
+      { width: 30 },
+      { width: 20 },
+    ];
+
+    return { buffer: await workbook.xlsx.writeBuffer(), event };
   },
 
   /**

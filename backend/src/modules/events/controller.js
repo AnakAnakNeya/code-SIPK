@@ -143,6 +143,21 @@ export const eventsController = {
     }
   },
 
+  async exportParticipants(req, res, next) {
+    try {
+      const { buffer, event } = await eventsService.exportParticipantsExcel(req.params.id);
+      const safeName = event.nama.replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 40);
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
+      res.setHeader('Content-Disposition', `attachment; filename="Peserta_${safeName}.xlsx"`);
+      return res.send(buffer);
+    } catch (err) {
+      next(err);
+    }
+  },
+
   async verifyParticipant(req, res, next) {
     try {
       const data = await eventsService.verifyParticipant(

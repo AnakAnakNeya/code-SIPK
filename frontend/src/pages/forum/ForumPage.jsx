@@ -66,7 +66,7 @@ export function ForumPage() {
           q: searchQuery || undefined,
         },
       });
-      setThreads(res.data.data?.items || []);
+      setThreads(res.data?.items || res.data || []);
     } catch (err) {
       console.error(err);
     } finally {
@@ -89,9 +89,9 @@ export function ForumPage() {
     setReplyText('');
     try {
       const res = await api.get(`/forum/threads/${thread._id}`);
-      setPosts(res.data.data?.posts || []);
+      setPosts(res.data?.posts || []);
     } catch (err) {
-      alert('Gagal memuat balasan diskusi');
+      alert(err.message || 'Gagal memuat balasan diskusi');
     } finally {
       setLoadingPosts(false);
     }
@@ -106,13 +106,12 @@ export function ForumPage() {
         kategori: newKategori,
         isi: newIsi,
       });
-      alert('Topik diskusi baru berhasil diterbitkan!');
       setModalCreateOpen(false);
       setNewJudul('');
       setNewIsi('');
       fetchThreads();
     } catch (err) {
-      alert(err.response?.data?.error?.message || 'Gagal menerbitkan topik');
+      alert(err.message || 'Gagal menerbitkan topik (judul min. 10 karakter, isi min. 20 karakter)');
     } finally {
       setSubmittingThread(false);
     }
@@ -126,11 +125,11 @@ export function ForumPage() {
       const res = await api.post(`/forum/threads/${activeThread._id}/posts`, {
         isi: replyText,
       });
-      setPosts([...posts, res.data.data]);
+      setPosts([...posts, res.data]);
       setReplyText('');
       fetchThreads();
     } catch (err) {
-      alert(err.response?.data?.error?.message || 'Gagal mengirim balasan');
+      alert(err.message || 'Gagal mengirim balasan');
     } finally {
       setSubmittingReply(false);
     }
@@ -141,7 +140,7 @@ export function ForumPage() {
       await api.post(`/forum/threads/${threadId}/sematkan`);
       fetchThreads();
     } catch (err) {
-      alert(err.response?.data?.error?.message || 'Gagal menyematkan topik');
+      alert(err.message || 'Gagal menyematkan topik');
     }
   };
 
@@ -150,23 +149,22 @@ export function ForumPage() {
       await api.post(`/forum/threads/${threadId}/lepas-sematan`);
       fetchThreads();
     } catch (err) {
-      alert(err.response?.data?.error?.message || 'Gagal melepas sematan');
+      alert(err.message || 'Gagal melepas sematan');
     }
   };
 
   const handleMarkOfficialAnswer = async (postId) => {
     try {
       await api.post(`/forum/posts/${postId}/jawaban-resmi`);
-      // Update local state
       setPosts(
         posts.map((p) => ({
           ...p,
           jawabanResmi: p._id === postId,
-        }))
+        })),
       );
       fetchThreads();
     } catch (err) {
-      alert(err.response?.data?.error?.message || 'Gagal menandai jawaban resmi');
+      alert(err.message || 'Gagal menandai jawaban resmi');
     }
   };
 

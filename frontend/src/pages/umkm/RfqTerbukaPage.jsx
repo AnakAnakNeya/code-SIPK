@@ -46,12 +46,15 @@ export function RfqTerbukaPage() {
   const fetchOpenRfqs = async () => {
     try {
       const res = await api.get('/rfq/terbuka');
-      setDataOpen(res.data.data || { cocok: false, rfqs: [], produkSaya: [] });
-      if (res.data.data?.produkSaya?.length > 0 && !selectedProductId) {
-        setSelectedProductId(res.data.data.produkSaya[0]._id);
+      const payload = res.data || { cocok: false, rfqs: [], produkSaya: [] };
+      setDataOpen(payload);
+      if (payload.produkSaya?.length > 0 && !selectedProductId) {
+        setSelectedProductId(payload.produkSaya[0]._id);
       }
+      return payload;
     } catch (err) {
       console.error(err);
+      return null;
     } finally {
       setLoading(false);
     }
@@ -59,7 +62,6 @@ export function RfqTerbukaPage() {
 
   useEffect(() => {
     fetchOpenRfqs();
-    // AC-10-12: Polling otomatis setiap 30 detik
     const timer = setInterval(fetchOpenRfqs, 30000);
     return () => clearInterval(timer);
   }, []);
@@ -67,31 +69,35 @@ export function RfqTerbukaPage() {
   const openDetailModal = async (rfq) => {
     setSelectedRfq(rfq);
     setFormError('');
-    // Set default tanggal perkiraan selesai: 7 hari sebelum tenggat atau min 3 hari
     const tenggatDate = new Date(rfq.tenggat);
     const targetDate = new Date(tenggatDate.getTime() - 3 * 24 * 60 * 60 * 1000);
     setTglSelesai(targetDate.toISOString().split('T')[0]);
 
+    const matchingProduct =
+      dataOpen.produkSaya?.find((p) => p.subKomoditasSlug === rfq.komoditasSlug) ||
+      dataOpen.produkSaya?.[0];
+    const prodId = matchingProduct?._id || selectedProductId;
+    if (prodId) setSelectedProductId(prodId);
+
     setLoadingAlloc(true);
     try {
       const res = await api.get(`/rfq/${rfq._id}/alokasi`);
-      setAllocations(res.data.data || []);
+      setAllocations(res.data || []);
     } catch (err) {
       console.error(err);
     } finally {
       setLoadingAlloc(false);
     }
 
-    // Ambil info kapasitas produk pilihan
-    if (selectedProductId) {
-      fetchCapacityInfo(rfq._id, selectedProductId);
+    if (prodId) {
+      fetchCapacityInfo(rfq._id, prodId);
     }
   };
 
   const fetchCapacityInfo = async (rfqId, prodId) => {
     try {
       const res = await api.get(`/rfq/${rfqId}/kuota/info?productId=${prodId}`);
-      setCapacityInfo(res.data.data);
+      setCapacityInfo(res.data);
     } catch (err) {
       console.error(err);
     }
@@ -114,13 +120,15 @@ export function RfqTerbukaPage() {
         tanggalPerkiraanSelesai: new Date(tglSelesai).toISOString(),
       });
 
-      alert('Komitmen kuota pasokan berhasil dikunci!');
-      await fetchOpenRfqs();
-      // Segarkan detail modal
-      openDetailModal(selectedRfq);
+      const refreshed = await fetchOpenRfqs();
+      const updatedRfq = refreshed?.rfqs?.find((r) => r._id === selectedRfq._id);
+      if (updatedRfq) {
+        openDetailModal(updatedRfq);
+      } else {
+        setSelectedRfq(null);
+      }
     } catch (err) {
-      setFormError(err.response?.data?.error?.message || 'Gagal mengambil kuota. Kuota mungkin baru saja berubah.');
-      // Refresh list bila terjadi konflik kuota (AC-10-09)
+      setFormError(err.message || 'Gagal mengambil kuota. Kuota mungkin baru saja berubah.');
       fetchOpenRfqs();
     } finally {
       setSubmitting(false);
@@ -132,11 +140,15 @@ export function RfqTerbukaPage() {
     setSubmitting(true);
     try {
       await api.delete(`/rfq/${selectedRfq._id}/kuota`);
-      alert('Komitmen kuota pasokan berhasil dibatalkan.');
-      await fetchOpenRfqs();
-      openDetailModal(selectedRfq);
+      const refreshed = await fetchOpenRfqs();
+      const updatedRfq = refreshed?.rfqs?.find((r) => r._id === selectedRfq._id);
+      if (updatedRfq) {
+        openDetailModal(updatedRfq);
+      } else {
+        setSelectedRfq(null);
+      }
     } catch (err) {
-      alert(err.response?.data?.error?.message || 'Gagal membatalkan kuota');
+      alert(err.message || 'Gagal membatalkan kuota');
     } finally {
       setSubmitting(false);
     }

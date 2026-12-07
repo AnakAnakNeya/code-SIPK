@@ -488,13 +488,16 @@ export function AkunAuditPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {Object.entries(matrixData).map(([featureKey, perm]) => (
-                      <tr key={featureKey} className="hover:bg-slate-50/50">
+                    {(Array.isArray(matrixData)
+                      ? matrixData.map((row) => [row.modul, row])
+                      : Object.entries(matrixData)
+                    ).map(([featureLabel, perm]) => (
+                      <tr key={featureLabel} className="hover:bg-slate-50/50">
                         <td className="px-5 py-3.5 font-bold text-navy-900">
-                          {featureKey.replace(/_/g, ' ').toUpperCase()}
+                          {perm.modul || featureLabel.replace(/_/g, ' ').toUpperCase()}
                         </td>
                         <td className="px-4 py-3.5 text-center">
-                          {perm.umkm ? (
+                          {perm.umkm && perm.umkm !== 'Tidak' ? (
                             <span className="inline-block px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold text-[11px]">
                               {perm.umkm}
                             </span>
@@ -503,7 +506,7 @@ export function AkunAuditPage() {
                           )}
                         </td>
                         <td className="px-4 py-3.5 text-center">
-                          {perm.staf ? (
+                          {perm.staf && perm.staf !== 'Tidak' ? (
                             <span className="inline-block px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold text-[11px]">
                               {perm.staf}
                             </span>
@@ -512,7 +515,7 @@ export function AkunAuditPage() {
                           )}
                         </td>
                         <td className="px-4 py-3.5 text-center">
-                          {perm.kabid ? (
+                          {perm.kabid && perm.kabid !== 'Tidak' ? (
                             <span className="inline-block px-2 py-0.5 rounded bg-purple-50 text-purple-700 font-semibold text-[11px]">
                               {perm.kabid}
                             </span>
@@ -521,7 +524,7 @@ export function AkunAuditPage() {
                           )}
                         </td>
                         <td className="px-4 py-3.5 text-center">
-                          {perm.mitra ? (
+                          {perm.mitra && perm.mitra !== 'Tidak' ? (
                             <span className="inline-block px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold text-[11px]">
                               {perm.mitra}
                             </span>
@@ -601,13 +604,17 @@ export function AkunAuditPage() {
                             </span>
                           </td>
                           <td className="px-4 py-3.5 text-slate-700">
-                            {log.targetModel || log.objectType || '-'}:{' '}
+                            {log.entity || log.targetModel || log.objectType || '-'}:{' '}
                             <span className="font-mono text-[11px]">
-                              {String(log.targetId || log.objectId || '').slice(-6)}
+                              {String(log.entityId || log.targetId || log.objectId || '').slice(-6)}
                             </span>
                           </td>
                           <td className="px-5 py-3.5 text-slate-500 text-[11px] max-w-xs truncate">
-                            {typeof log.details === 'object'
+                            {log.meta
+                              ? typeof log.meta === 'object'
+                                ? JSON.stringify(log.meta)
+                                : String(log.meta)
+                              : typeof log.details === 'object'
                               ? JSON.stringify(log.details)
                               : log.details || '-'}
                           </td>

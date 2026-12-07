@@ -155,6 +155,39 @@ export const accountService = {
   },
 
   /**
+   * Ubah Peran Pengguna (Staf <-> Mitra) oleh Kabid
+   */
+  async updateRole(id, { role }, kabidId) {
+    if (![ROLES.STAF, ROLES.MITRA].includes(role)) {
+      throw new AppError("Peran hanya dapat diubah menjadi 'staf' atau 'mitra'", 422);
+    }
+
+    const user = await User.findById(id);
+    if (!user) throw new AppError('Pengguna tidak ditemukan', 404);
+
+    if (String(user._id) === String(kabidId)) {
+      throw new AppError('Anda tidak dapat mengubah peran akun Anda sendiri', 403);
+    }
+
+    const dari = user.role;
+    user.role = role;
+    if (role === ROLES.MITRA && !user.mitraId) {
+      user.mitraId = await generateCode('MTR');
+    }
+    await user.save();
+
+    await auditLog.write({
+      actorId: kabidId,
+      action: 'USER_ROLE_UPDATED',
+      entity: 'User',
+      entityId: user._id,
+      meta: { email: user.email, dariRole: dari, keRole: role },
+    });
+
+    return user;
+  },
+
+  /**
    * AC-16-08: Reset Kata Sandi oleh Kabid
    */
   async resetPassword(id, kabidId) {
@@ -202,7 +235,10 @@ export const accountService = {
   async getAuditLogs({ dari, sampai, actorId, aksi, page = 1, limit = 20 }) {
     const filter = {};
     if (actorId) filter.actorId = actorId;
-    if (aksi) filter.action = aksi;
+    if (aksi && String(aksi).trim()) {
+      const escaped = String(aksi).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.action = { $regex: escaped, $options: 'i' };
+    }
     if (dari || sampai) {
       filter.createdAt = {};
       if (dari) filter.createdAt.$gte = new Date(dari);

@@ -23,6 +23,9 @@ router.post('/accounts', accountController.createUser);
 // Ubah status akun (aktif / nonaktif)
 router.patch('/accounts/:id/status', accountController.updateStatus);
 
+// Ubah peran akun (staf <-> mitra)
+router.patch('/accounts/:id/role', accountController.updateRole);
+
 // Reset kata sandi pengguna
 router.post('/accounts/:id/reset-password', accountController.resetPassword);
 

@@ -23,9 +23,9 @@ export function PoViewModal({ isOpen, onClose, rfqId, poId }) {
       try {
         const endpoint = poId ? `/po/${poId}` : `/po/by-rfq/${rfqId}`;
         const res = await api.get(endpoint);
-        setPoData(res.data.data);
+        setPoData(res.data);
       } catch (err) {
-        setError(err.response?.data?.error?.message || 'Gagal memuat dokumen PO');
+        setError(err.message || 'Gagal memuat dokumen PO');
       } finally {
         setLoading(false);
       }
@@ -38,14 +38,16 @@ export function PoViewModal({ isOpen, onClose, rfqId, poId }) {
     if (!poData?._id) return;
     try {
       const res = await api.get(`/po/${poData._id}/pdf`, { responseType: 'blob' });
-      const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+      const blob = res instanceof Blob ? res : new Blob([res], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
       link.setAttribute('download', `PO_${poData.nomor.replace(/[/\\?%*:|"<>]/g, '_')}.pdf`);
       document.body.appendChild(link);
       link.click();
       link.remove();
-    } catch (err) {
+      window.URL.revokeObjectURL(url);
+    } catch {
       alert('Gagal mengunduh dokumen PDF');
     }
   };

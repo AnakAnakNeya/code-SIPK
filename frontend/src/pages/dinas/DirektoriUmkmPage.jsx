@@ -8,6 +8,7 @@
 // ============================================================================
 
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Users,
   Search,
@@ -50,12 +51,13 @@ const KECAMATAN_FILTER_OPTIONS = [
 ];
 
 export function DirektoriUmkmPage() {
+  const [searchParams] = useSearchParams();
   const [items, setItems] = useState([]);
   const [summary, setSummary] = useState([]);
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [kecamatanFilter, setKecamatanFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState(searchParams.get('status') || 'all');
+  const [kecamatanFilter, setKecamatanFilter] = useState(searchParams.get('kecamatan') || 'all');
 
   const [activeVerify, setActiveVerify] = useState(null); // Modal verifikasi & detail akun (AC-06-04)
   const [detailLoading, setDetailLoading] = useState(false);
@@ -94,9 +96,12 @@ export function DirektoriUmkmPage() {
         `/umkm/export?q=${encodeURIComponent(searchTerm)}&kecamatan=${kecamatanFilter}&statusAkun=${statusFilter}`,
         { responseType: 'blob' },
       );
-      const blob = new Blob([response.data], {
-        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      });
+      const blob =
+        response instanceof Blob
+          ? response
+          : new Blob([response], {
+              type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;

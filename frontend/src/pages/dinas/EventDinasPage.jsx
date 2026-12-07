@@ -179,8 +179,26 @@ export function EventDinasPage() {
     }
   };
 
-  const handleExportParticipants = (eventId) => {
-    window.open(`/api/v1/events/${eventId}/peserta/export`, '_blank');
+  const handleExportParticipants = async (eventId) => {
+    try {
+      const res = await api.get(`/events/${eventId}/peserta/export`, { responseType: 'blob' });
+      const blob =
+        res instanceof Blob
+          ? res
+          : new Blob([res], {
+              type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `Peserta_Event_${Date.now()}.xlsx`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      alert('Gagal mengunduh daftar peserta event.');
+    }
   };
 
   return (

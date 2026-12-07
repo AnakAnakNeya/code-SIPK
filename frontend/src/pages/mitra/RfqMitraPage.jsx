@@ -4,6 +4,7 @@
 // ============================================================================
 
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   FileText,
   PlusCircle,
@@ -29,17 +30,18 @@ import { Modal } from '../../components/Modal.jsx';
 import { PoViewModal } from '../shared/po/PoViewModal.jsx';
 
 export function RfqMitraPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [rfqs, setRfqs] = useState([]);
   const [komoditasList, setKomoditasList] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [modalCreateOpen, setModalCreateOpen] = useState(false);
+  const [modalCreateOpen, setModalCreateOpen] = useState(searchParams.get('new') === '1');
   const [modalDetailRfq, setModalDetailRfq] = useState(null);
   const [activePoRfqId, setActivePoRfqId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   // Form State
-  const [selectedKomoditas, setSelectedKomoditas] = useState('');
+  const [selectedKomoditas, setSelectedKomoditas] = useState(searchParams.get('komoditas') || '');
   const [kuotaTotal, setKuotaTotal] = useState(50);
   const [tenggat, setTenggat] = useState('');
   const [lokasiKirim, setLokasiKirim] = useState('');
@@ -48,7 +50,7 @@ export function RfqMitraPage() {
   const fetchRfqs = async () => {
     try {
       const res = await api.get('/rfq/mine');
-      setRfqs(res.data.data || []);
+      setRfqs(res.data || []);
     } catch (err) {
       console.error(err);
     }
@@ -57,9 +59,13 @@ export function RfqMitraPage() {
   const fetchKomoditas = async () => {
     try {
       const res = await api.get('/rfq/komoditas');
-      setKomoditasList(res.data.data || []);
-      if (res.data.data?.length > 0) {
-        setSelectedKomoditas(res.data.data[0].komoditasSlug);
+      const list = res.data || [];
+      setKomoditasList(list);
+      const preselected = searchParams.get('komoditas');
+      if (preselected && list.some((k) => k.komoditasSlug === preselected)) {
+        setSelectedKomoditas(preselected);
+      } else if (list.length > 0 && !selectedKomoditas) {
+        setSelectedKomoditas(list[0].komoditasSlug);
       }
     } catch (err) {
       console.error(err);
@@ -72,6 +78,10 @@ export function RfqMitraPage() {
     // Default tenggat = 14 hari ke depan
     const defaultDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
     setTenggat(defaultDate.toISOString().split('T')[0]);
+
+    if (searchParams.get('new') || searchParams.get('komoditas')) {
+      setSearchParams({}, { replace: true });
+    }
   }, []);
 
   const activeKomoditasInfo = komoditasList.find((k) => k.komoditasSlug === selectedKomoditas);
@@ -80,7 +90,6 @@ export function RfqMitraPage() {
     setErrorMsg('');
     setSubmitting(true);
     try {
-      // 1. Simpan Draf
       const res = await api.post('/rfq', {
         komoditasSlug: selectedKomoditas,
         kuotaTotal: Number(kuotaTotal),
@@ -89,18 +98,18 @@ export function RfqMitraPage() {
         catatanMutu,
       });
 
-      const newId = res.data.data._id;
+      const newId = res.data._id;
 
-      // 2. Jika tombol "Ajukan Langsung", panggil endpoint ajukan
       if (isSubmit) {
         await api.post(`/rfq/${newId}/ajukan`);
       }
 
       setModalCreateOpen(false);
+      setLokasiKirim('');
+      setCatatanMutu('');
       await fetchRfqs();
-      alert(isSubmit ? 'RFQ berhasil diajukan untuk verifikasi dinas!' : 'Draf RFQ berhasil disimpan!');
     } catch (err) {
-      setErrorMsg(err.response?.data?.error?.message || 'Gagal menyimpan RFQ. Pastikan semua field valid.');
+      setErrorMsg(err.message || 'Gagal menyimpan RFQ. Pastikan lokasi kirim min. 10 karakter dan tenggat min. 7 hari.');
     } finally {
       setSubmitting(false);
     }
@@ -112,7 +121,7 @@ export function RfqMitraPage() {
       await api.post(`/rfq/${rfqId}/ajukan`);
       await fetchRfqs();
     } catch (err) {
-      alert(err.response?.data?.error?.message || 'Gagal mengajukan RFQ');
+      alert(err.message || 'Gagal mengajukan RFQ');
     }
   };
 
@@ -123,7 +132,7 @@ export function RfqMitraPage() {
       await api.post(`/rfq/${rfqId}/batalkan`, { alasan });
       await fetchRfqs();
     } catch (err) {
-      alert(err.response?.data?.error?.message || 'Gagal membatalkan RFQ');
+      alert(err.message || 'Gagal membatalkan RFQ');
     }
   };
 
@@ -133,7 +142,7 @@ export function RfqMitraPage() {
       await api.delete(`/rfq/${rfqId}`);
       await fetchRfqs();
     } catch (err) {
-      alert(err.response?.data?.error?.message || 'Gagal menghapus draf');
+      alert(err.message || 'Gagal menghapus draf');
     }
   };
 
