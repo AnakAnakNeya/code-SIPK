@@ -25,12 +25,24 @@ const LABEL_KATEGORI = { kriya_tenun: 'Kriya & Tenun', olahan_pangan: 'Olahan Pa
 /** Catatan revisi terbaru dari pengajuan kurasi (PBI-04, modul Abdullah). */
 function ambilCatatanRevisi(sub) {
   if (!sub) return null;
-  const terakhir = [...(sub.riwayat ?? [])].reverse().find((r) => r.keStatus === 'perlu_revisi' && r.catatan);
-  const butir = Object.entries(sub.checks ?? {})
-    .filter(([, c]) => c?.status === 'perlu_revisi' && c.catatan)
+  const butirDto = (sub.butirBermasalah ?? [])
+    .filter((b) => b?.catatan)
+    .map((b) => `${b.label || b.kunci}: ${b.catatan}`);
+  const terakhir = [...(sub.riwayat ?? [])]
+    .reverse()
+    .find((r) => r.keStatus === 'perlu_revisi' && r.catatan);
+  const butirRaw = Object.entries(sub.checks ?? {})
+    .filter(
+      ([, c]) => (c?.status === 'perlu_revisi' || c?.status === 'tidak_valid') && c.catatan,
+    )
     .map(([k, c]) => `${k.replace(/_/g, ' ')}: ${c.catatan}`);
-  const utama = terakhir?.catatan || sub.keputusan?.catatan || sub.rekomendasi?.catatan;
-  return [utama, ...butir].filter(Boolean).join(' • ') || null;
+  const utama =
+    sub.catatanRevisi ||
+    terakhir?.catatan ||
+    sub.keputusan?.catatan ||
+    sub.rekomendasi?.catatan;
+  const rincian = butirDto.length ? butirDto : butirRaw;
+  return [...new Set([utama, ...rincian].filter(Boolean))].join(' • ') || null;
 }
 
 export function ProdukSayaPage() {
@@ -55,8 +67,8 @@ export function ProdukSayaPage() {
       // listMine kurasi sudah urut terbaru dulu -> ambil yang pertama per produk.
       const map = {};
       for (const sub of resKurasi.data || []) {
-        const pid = String(sub.productId?._id ?? sub.productId);
-        if (!map[pid]) map[pid] = sub;
+        const pid = String(sub.produk?.id ?? sub.productId?._id ?? sub.productId ?? '');
+        if (pid && !map[pid]) map[pid] = sub;
       }
       setSubmissions(map);
       setProducts(resProduk.data || []);
@@ -96,10 +108,11 @@ export function ProdukSayaPage() {
 
   const handleAjukanUlang = async (p) => {
     const sub = submissions[p._id];
-    if (!sub) return setErr('Data pengajuan kurasi sebelumnya tidak ditemukan.');
+    const subId = sub?.id || sub?._id;
+    if (!subId) return setErr('Data pengajuan kurasi sebelumnya tidak ditemukan.');
     if (!window.confirm('Sudah memperbaiki sesuai catatan? Ajukan ulang produk ini ke dinas?')) return;
     try {
-      await api.post(`/kurasi/${sub._id}/ajukan-ulang`);
+      await api.post(`/kurasi/${subId}/ajukan-ulang`);
       setMsg('Produk berhasil diajukan ulang untuk kurasi.');
       loadProducts();
     } catch (e) {

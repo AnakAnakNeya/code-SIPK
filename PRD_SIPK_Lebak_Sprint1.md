@@ -1,7 +1,7 @@
 # Product Requirements Document (PRD)
 ## SIPK-Lebak — Sprint 1: Fondasi, Data UMKM, Produk, dan Kurasi
 
-**Versi:** 1.0  
+**Versi:** 1.1 (Diselaraskan dengan Implementasi Terintegrasi Sprint 1–3)  
 **Kelompok:** Capstone Design Project, S1 Sistem Informasi, Telkom University  
 **Tim:** Naila Hafidz Bachtiar, Muhammad Fariz Eka Putra, Abdullah Muchtar Rasyid  
 **Studi kasus:** Dinas Koperasi dan UKM Kabupaten Lebak  
@@ -145,7 +145,13 @@ sipk-lebak/
 - Format sukses: `{ "success": true, "data": ..., "message": "..." }`
 - Format gagal: `{ "success": false, "error": { "code": "VALIDATION_ERROR", "message": "...", "fields": { "nib": "NIB harus 13 digit angka" } } }`
 - Kode error baku: `VALIDATION_ERROR` (422), `UNAUTHENTICATED` (401), `FORBIDDEN` (403), `NOT_FOUND` (404), `CONFLICT` (409), `RATE_LIMITED` (429), `INTERNAL` (500). Pesan selalu berbahasa Indonesia dan spesifik.
-- Paginasi: query `?page=1&limit=10`; respons `data: { items: [], pagination: { page, limit, total, totalPages } }`. Batas `limit` maksimum 50.
+- Paginasi: query `?page=1&limit=10`; helper `paginated(res, items, pagination)` mengembalikan `data: { items: [], pagination: { page, limit, total, totalPages } }` (sedangkan beberapa endpoint lama mengembalikan `data: []` + `pagination` di akar objek, sehingga halaman frontend disarankan membaca `Array.isArray(res.data) ? res.data : res.data?.items || []`). Batas `limit` maksimum 50.
+- **Kontrak Axios Frontend (`frontend/src/services/api.js` & alias `frontend/src/api/client.js`)**:
+  - Kedua berkas menunjuk ke instance Axios tunggal (`client.js` me-re-export `services/api.js`).
+  - Interceptor respons **sudah meng-unwrap `response.data`**, sehingga hasil `const res = await api.get(...)` langsung berupa objek `{ success, data, message, pagination? }`. Halaman frontend **wajib** membaca `res.data` (jangan `res.data.data`!).
+  - Khusus unduhan biner (`{ responseType: 'blob' }` seperti PDF/Excel), interceptor mengembalikan objek `Blob` secara langsung (`res instanceof Blob`).
+- **Penyajian Statis Foto Produk Publik**:
+  - Hanya folder `uploads/public` yang disajikan statis pada prefix `/uploads` (mis. `/uploads/products/<productId>/<uuid>.webp` & `_thumb.webp`, dengan header `Cross-Origin-Resource-Policy: cross-origin` serta proxy Vite `/uploads -> http://localhost:5000`). Folder `uploads/private` tetap tertutup dan wajib melewati endpoint ber-otorisasi.
 - Tanggal disimpan UTC, ditampilkan WIB (Asia/Jakarta). Uang dalam Rupiah sebagai bilangan bulat (tanpa desimal).
 - Setiap respons ke klien melewati fungsi DTO. **Jangan pernah** mengembalikan `passwordHash`, path file privat, atau dokumen mentah model.
 
@@ -219,7 +225,7 @@ Urutan reset tiap tahun (key counter mengandung tahun).
 ### 4.6 Audit log (dipakai semua modul)
 
 ```js
-// utils/auditLog.js
+// utils/auditLog.js — mendukung tanda tangan objek maupun posisional
 await auditLog.write({ actorId, action: 'kurasi.disetujui', entity: 'KurasiSubmission',
                        entityId, meta: { grade: 'A' }, ip: req.ip });
 ```
@@ -248,8 +254,8 @@ Model `AuditLog` (append-only, tidak ada update/delete): `{ actorId, action, ent
 | Abdullah (PBI-02) | `documentService.getRequiredDocs(kategori)` | Abdullah (PBI-04), Naila (PBI-06) | Daftar jenis dokumen wajib per kategori |
 | Abdullah (PBI-02) | `documentService.summaryForBusiness(businessId)` | Naila (PBI-06) | `{ lengkap: bool, perJenis: {...} }` |
 | Abdullah (PBI-02) | `POST /documents` | Naila (wizard registrasi) | Upload NIB setelah akun dibuat |
-| Abdullah (PBI-04) | `kurasiService.createSubmission(productId, userId)` | Fariz (PBI-03) | Dipanggil saat tombol "Ajukan Kurasi" |
-| Fariz (PBI-03) | `Product` model | Abdullah, Naila | Skema di PBI-03 |
+| Abdullah (PBI-04) | `kurasiService.createSubmission(productId, userId, businessId, ip)` | Fariz (PBI-03) | Dipanggil saat tombol "Ajukan Kurasi" (setelah validasi minimal 1 foto WebP) |
+| Fariz (PBI-03) | `Product` model & `saveProductPhoto(productId, buffer)` | Abdullah, Naila, Seeder | Skema produk & kompresi foto WebP `< 300 KB` + thumbnail 400 px |
 
 Jika fungsi yang dibutuhkan belum merge, gunakan stub dengan nama dan tanda tangan yang sama (return data dummy) lalu ganti saat merge.
 
@@ -427,24 +433,29 @@ GET  /profil/saya             umkm
 PUT  /profil/saya             umkm        -> ubah profil (tanpa NIB)
 ```
 
-### 6.6 Validasi (Zod)
+### 6.6 Validasi (Zod — `modules/auth/schemas.js` & `modules/umkm/schemas.js`)
 
 ```js
-// langkah 1
-nama: z.string().min(3).max(100)
-email: z.string().email().toLowerCase()
-noHp: z.string().regex(/^(\+62|62|0)8\d{8,11}$/, 'Nomor HP tidak valid')
-password: z.string().min(8).regex(/[A-Za-z]/).regex(/\d/)
+// langkah 1 (aturan bersama registrasi, profil, pendaftaran manual dinas, & ganti/reset sandi)
+nama: z.string().trim().min(3).max(100).regex(/^[\p{L}][\p{L}\s.'-]*$/u)
+email: z.string().trim().toLowerCase().max(254).email()
+noHp: normalizePhone (+62/62 -> 0) -> /^\d+$/ && /^08/ && panjang 10..13 digit
+password: z.string().min(8).max(64)
+  .regex(/[a-z]/)           // wajib huruf kecil
+  .regex(/[A-Z]/)           // wajib huruf besar
+  .regex(/\d/)              // wajib angka
+  .regex(/[^A-Za-z0-9\s]/)  // wajib simbol (mis. ! @ # $ %)
+  .regex(/^\S+$/)           // tanpa spasi
 // langkah 2
-namaUsaha: z.string().min(3).max(120)
+namaUsaha: z.string().trim().min(3).max(120)
 kecamatan: z.enum(KECAMATAN)
-tahunMulai: z.number().int().min(1950).max(new Date().getFullYear())
-alamat: z.string().min(10).max(300)
-waUsaha: sama dengan noHp
-nib: z.string().regex(/^\d{13}$/, 'NIB harus 13 digit angka')
+tahunMulai: z.coerce.number().int().min(1950).max(new Date().getFullYear())
+alamat: z.string().trim().min(10).max(300)
+waUsaha: sama dengan aturan noHp (10..13 digit diawali 08)
+nib: z.string().trim().regex(/^\d{13}$/, 'NIB harus 13 digit angka')
 // langkah 3
 kategoriUtama: z.enum(['kriya_tenun','olahan_pangan'])
-subKomoditas: z.array(z.string().min(2).max(40)).min(1).max(5)
+subKomoditas: z.array(z.string().trim().min(2).max(40)).min(1).max(5)
 pernyataanBenar: z.literal(true)
 ```
 
@@ -594,20 +605,25 @@ file: mime dalam ['application/pdf','image/jpeg'] (cek magic bytes dengan file-t
 
 ### 8.3 Logika
 
-**Kompresi foto (Sharp):**
+**Kompresi foto (Sharp — `utils/files.js`):**
 ```js
-// utils/files.js
+// utils/files.js — proteksi bom dekompresi (limitInputPixels: 40_000_000) + fallback bertahap
+const FALLBACK_WIDTHS = [1200, 1000, 800, 640];
 export async function compressPhoto(buffer) {
-  let quality = 80;
-  let out;
-  do {
-    out = await sharp(buffer).rotate().resize({ width: 1200, withoutEnlargement: true })
-      .webp({ quality }).toBuffer();
-    quality -= 10;
-  } while (out.length > 300 * 1024 && quality >= 40);
-  if (out.length > 300 * 1024) throw new AppError('Foto terlalu besar untuk dikompresi', 422);
-  return out;
+  for (const width of FALLBACK_WIDTHS) {
+    for (let quality = 80; quality >= 40; quality -= 10) {
+      const out = await sharp(buffer, { limitInputPixels: 40_000_000, failOn: 'error' })
+        .rotate()
+        .resize({ width, withoutEnlargement: true })
+        .webp({ quality })
+        .toBuffer();
+      if (out.length <= 300 * 1024) return out;
+    }
+  }
+  throw new AppError(422, 'FILE_TOO_LARGE', 'Foto terlalu besar untuk dikompresi di bawah 300 KB.');
 }
+// saveProductPhoto(productId, buffer) menulis <uuid>.webp + <uuid>_thumb.webp (400 px)
+// ke uploads/public/products/<productId>/ dan mengembalikan { path, thumb, ukuran }.
 ```
 
 **Aturan status produk (state machine):**
@@ -809,20 +825,51 @@ Kriteria grade ini usulan dan perlu dikonfirmasi ke dinas (keputusan K-05).
 // index unik parsial: { productId: 1 } where status != 'disetujui'  -> satu pengajuan aktif per produk
 ```
 
-### 9.5 Endpoint
+### 9.5 Endpoint & Kontrak Respons DTO (WAJIB SINKRON LINTAS PBI)
 
 ```
-GET   /kurasi                       staf, kabid   ?status=&q=&page=
+GET   /kurasi                       staf, kabid   ?status=all|antrean|menunggu_verifikasi|dalam_pemeriksaan|menunggu_approval|perlu_revisi|disetujui&q=&page=&limit=
 GET   /kurasi/mine                  umkm
 GET   /kurasi/:id                   staf, kabid, umkm(pemilik)
 POST  /kurasi/:id/ambil             staf, kabid
-PATCH /kurasi/:id/tahap/:n          staf, kabid   body: { items: [{ kunci, status, catatan }] }, n = 1..3
-POST  /kurasi/:id/rekomendasi       staf, kabid   body: { hasil: 'setuju'|'revisi', catatan, butirRevisi: [] }
-POST  /kurasi/:id/keputusan         kabid         body: { hasil: 'setuju'|'revisi', grade, catatan, butirRevisi: [] }
+PATCH /kurasi/:id/tahap/:n          staf, kabid   body: { items: [{ kunci, status, catatan? }] }, n = 1..3
+POST  /kurasi/:id/rekomendasi       staf, kabid   body: { hasil: 'setuju'|'revisi', catatan?, butirRevisi?: [] }
+POST  /kurasi/:id/keputusan         kabid         body: { hasil: 'setuju'|'revisi', grade?, catatan?, butirRevisi?: [] }
 POST  /kurasi/:id/ajukan-ulang      umkm(pemilik)
 ```
 
-`kurasiService.createSubmission(productId, userId)` dipanggil dari `POST /products/:id/ajukan-kurasi`.
+`kurasiService.createSubmission(productId, userId, businessId, ip)` dipanggil dari `POST /products/:id/ajukan-kurasi` (setelah `productsService.applyKurasi` memastikan produk memiliki minimal **1 foto WebP** — `AC-03-08`).
+
+**Kontrak Parameter `status` pada `GET /kurasi`:**
+- Tanpa `status` atau `?status=antrean` → mengembalikan `['menunggu_verifikasi', 'dalam_pemeriksaan']` (antrean kerja aktif staf).
+- `?status=all` → mengembalikan seluruh pengajuan lintas status (untuk tab *"Semua Pengajuan"* pada halaman Dinas).
+- Nilai spesifik (`menunggu_verifikasi`, `dalam_pemeriksaan`, `menunggu_approval`, `perlu_revisi`, `disetujui`) → memfilter tepat pada status tersebut.
+
+**Kontrak Bentuk Objek DTO (`kurasiDto` pada `GET /kurasi` & `GET /kurasi/mine`):**
+Agar kompatibel penuh antara modul PBI-03 (`ProdukSayaPage`), PBI-04 (`kurasi/service`), dan PBI-15 (`DashboardDinasPage` / `KurasiDinasPage`), `kurasiDto` menyertakan kunci kanonik DTO beserta alias kompatibilitasnya:
+```js
+{
+  id: String, _id: String,
+  kode: String,                      // 'KUR-2026-001'
+  status: String,                    // STATUS_KURASI
+  tahapAktif: Number,                // 1..4
+  putaran: Number,
+  tanggalMasuk: Date, createdAt: Date,
+  diambilOleh: { id, nama } | null,  assignedTo: { id, nama } | null,
+  produk: { id, nama, kategori, subKomoditas, satuan, hargaAcuan, kapasitasBulanan, statusKurasi, gradeKurasi, nomorSK, fotos },
+  productId: { id, _id, ... },       // alias kompatibilitas
+  umkm: { id, namaUsaha, kecamatan, alamat, nib, kategoriUtama, waUsaha },
+  businessId: { id, _id, ... },      // alias kompatibilitas
+  rekomendasi: { hasil, catatan } | null,
+  keputusan: { hasil, grade, catatan, nomorSK } | null,
+  catatanRevisi: String | null,
+  butirBermasalah: [{ kunci, label, status, catatan }]
+}
+```
+Pada `GET /kurasi/:id` (`getDetail`), objek di atas diperkaya dengan: `checks`, `butirWajib`, `butirTidakBerlaku`, `dokumen` (array `documentDto`), `gradeUsulanSistem` (`'A' | 'B' | null`), dan `riwayat`.
+
+**Aturan Penting Transisi Revisi:**
+- Sebelum mengirim `POST /kurasi/:id/rekomendasi` atau `POST /kurasi/:id/keputusan` dengan `hasil: 'revisi'`, `butirRevisi` wajib berisi minimal 1 butir yang berlaku bagi kategori produk dan butir tersebut harus sudah ditandai `perlu_revisi` atau `tidak_valid` melalui `PATCH /kurasi/:id/tahap/:n` (Kabid diizinkan memperbarui butir tahap pada status `menunggu_approval` bila ingin mengembalikan berkas untuk revisi).
 
 ### 9.6 Tampilan UI
 
@@ -895,6 +942,7 @@ Product.aggregate([
 GET /catalog/products             publik   ?q=&kategori=&kecamatan=&grade=&sort=&page=&limit=
 GET /catalog/products/:id         publik
 GET /catalog/filters              publik   -> daftar kecamatan yang punya produk + jumlah, sub-komoditas
+GET /catalog/export               publik   -> unduhan PDF E-Katalog Resmi A4 sesuai filter aktif
 GET /catalog/products/:id/kontak  login    -> { waUsaha }   (selain publik)
 ```
 

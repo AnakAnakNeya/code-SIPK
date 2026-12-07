@@ -179,16 +179,41 @@ function catatanRevisiTerakhir(sub) {
 
 function kurasiDto(sub) {
   const checks = checksDto(sub.checks);
+  const diambilOleh = userRingkas(sub.assignedTo);
+  const produk = produkRingkas(sub.productId);
+  const umkm = umkmRingkas(sub.businessId);
+  const keputusanRingkas = sub.keputusan?.hasil
+    ? {
+        hasil: sub.keputusan.hasil,
+        grade: sub.keputusan.grade ?? null,
+        catatan: sub.keputusan.catatan ?? null,
+        nomorSK: sub.keputusan.nomorSK ?? null,
+      }
+    : null;
+  const rekomendasiRingkas = sub.rekomendasi?.hasil
+    ? {
+        hasil: sub.rekomendasi.hasil,
+        catatan: sub.rekomendasi.catatan ?? null,
+      }
+    : null;
+
   return {
     id: String(sub._id),
+    _id: String(sub._id),
     kode: sub.kode,
     status: sub.status,
     tahapAktif: sub.tahapAktif,
     putaran: sub.putaran,
     tanggalMasuk: sub.createdAt,
-    diambilOleh: userRingkas(sub.assignedTo),
-    produk: produkRingkas(sub.productId),
-    umkm: umkmRingkas(sub.businessId),
+    createdAt: sub.createdAt,
+    diambilOleh,
+    assignedTo: diambilOleh,
+    produk,
+    productId: produk ? { ...produk, _id: produk.id } : null,
+    umkm,
+    businessId: umkm ? { ...umkm, _id: umkm.id } : null,
+    rekomendasi: rekomendasiRingkas,
+    keputusan: keputusanRingkas,
     catatanRevisi: catatanRevisiTerakhir(sub),
     butirBermasalah: sub.status === 'perlu_revisi' ? butirBermasalahDto(checks) : [],
   };
@@ -232,6 +257,10 @@ async function pastikanDokumenMasihValid(sub, product) {
 }
 
 function pastikanBolehMemeriksa(sub, user) {
+  if (sub.status === 'menunggu_approval' && isKabid(user)) {
+    return;
+  }
+
   if (sub.status !== 'dalam_pemeriksaan') {
     throw new AppError(409, 'CONFLICT', 'Pengajuan tidak sedang dalam pemeriksaan.');
   }
@@ -362,7 +391,7 @@ export async function listQueue({ status, q, page, limit, skip }) {
   const filter = {};
 
   if (!status || status === 'antrean') filter.status = { $in: STATUS_ANTREAN };
-  else filter.status = status;
+  else if (status !== 'all') filter.status = status;
 
   if (q) {
     const rx = new RegExp(escapeRegex(q), 'i');

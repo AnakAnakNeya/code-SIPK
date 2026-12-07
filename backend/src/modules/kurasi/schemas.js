@@ -5,7 +5,15 @@ const catatan = z.string().trim().max(1000);
 
 export const listQuerySchema = z.object({
   status: z
-    .enum(['antrean', 'menunggu_verifikasi', 'dalam_pemeriksaan', 'menunggu_approval', 'perlu_revisi', 'disetujui'])
+    .enum([
+      'all',
+      'antrean',
+      'menunggu_verifikasi',
+      'dalam_pemeriksaan',
+      'menunggu_approval',
+      'perlu_revisi',
+      'disetujui',
+    ])
     .optional(),
   q: z.string().trim().max(100).optional(),
   page: z.coerce.number().int().min(1).optional(),

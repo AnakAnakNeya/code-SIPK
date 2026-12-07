@@ -306,16 +306,27 @@ export function CatalogPage() {
               className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition flex flex-col justify-between"
             >
               <div>
-                <div className="relative h-44 bg-slate-100 flex flex-col items-center justify-center text-slate-400 border-b border-slate-100">
-                  <span className="absolute top-3 left-3 text-[10px] font-black px-2 py-0.5 rounded bg-amber-500 text-navy-950">
+                <div className="relative h-44 bg-slate-100 flex flex-col items-center justify-center text-slate-400 border-b border-slate-100 overflow-hidden">
+                  {prod.fotos?.[0]?.thumb || prod.fotos?.[0]?.path ? (
+                    <img
+                      src={prod.fotos[0].thumb || prod.fotos[0].path}
+                      alt={prod.nama}
+                      className="w-full h-full object-cover"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <>
+                      <Package className="w-11 h-11 stroke-1 text-slate-300 mb-1" />
+                      <span className="text-[11px] font-medium text-slate-400">
+                        {prod.subKomoditas}
+                      </span>
+                    </>
+                  )}
+                  <span className="absolute top-3 left-3 text-[10px] font-black px-2 py-0.5 rounded bg-amber-500 text-navy-950 shadow-xs">
                     GRADE {prod.gradeKurasi || 'A'}
                   </span>
-                  <span className="absolute top-3 right-3 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  <span className="absolute top-3 right-3 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100/95 text-emerald-800 border border-emerald-200 shadow-xs">
                     TERKURASI DINAS
-                  </span>
-                  <Package className="w-11 h-11 stroke-1 text-slate-300 mb-1" />
-                  <span className="text-[11px] font-medium text-slate-400">
-                    {prod.subKomoditas}
                   </span>
                 </div>
 

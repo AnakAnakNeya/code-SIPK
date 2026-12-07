@@ -1,7 +1,7 @@
 # Product Requirements Document (PRD)
 ## SIPK-Lebak — Sprint 2: RFQ, Agregasi Kuota, dan PO Summary
 
-**Versi:** 1.0  
+**Versi:** 1.1 (Diselaraskan dengan Implementasi Terintegrasi Sprint 1–3)  
 **Kelompok:** Capstone Design Project, S1 Sistem Informasi, Telkom University  
 **Tim:** Naila Hafidz Bachtiar, Muhammad Fariz Eka Putra, Abdullah Muchtar Rasyid  
 **Jadwal:** mengikuti jadwal acuan tim (lihat PRD Sprint 1, keputusan K-09)

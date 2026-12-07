@@ -1,7 +1,7 @@
 # Product Requirements Document (PRD)
 ## SIPK-Lebak — Sprint 3: Event, Forum, Sintesa, Dasbor, dan Manajemen Akun
 
-**Versi:** 1.0  
+**Versi:** 1.1 (Diselaraskan dengan SOP Resmi SINTESA, Basis Data Makro Dinkop 141.436 UMKM, & Integrasi Sprint 1–3)  
 **Kelompok:** Capstone Design Project, S1 Sistem Informasi, Telkom University  
 **Tim:** Naila Hafidz Bachtiar, Muhammad Fariz Eka Putra, Abdullah Muchtar Rasyid  
 **Jadwal:** mengikuti jadwal acuan tim (lihat PRD Sprint 1, keputusan K-09)
@@ -72,18 +72,20 @@ Beban: Naila 5 SP, Fariz 8 SP, Abdullah 7 SP. Naila lebih ringan karena dasbor m
 
 Seeder Sprint 3 dijalankan setelah seeder Sprint 1 dan 2 (`npm run seed`).
 
-### 4.1 Seed event (`seeders/eventSeeder.js`, Fariz)
+### 4.1 Seed event terpadu (`seeders/index.js`)
 
-| Nama | Jenis | Lokasi | Tanggal | Kuota | Terisi | Syarat kurasi | Status |
-|------|-------|--------|---------|-------|--------|---------------|--------|
-| Pameran Hari Koperasi (Harkop) Kab. Lebak 2026 | pameran | Alun-Alun Rangkasbitung | 12 sampai 14 Des 2026 | 30 | 25 | Ya | `dibuka` |
-| Gelar Produk Hari UMKM Nasional Tingkat Kabupaten | pameran | Plaza Lebak | 20 sampai 22 Des 2026 | 20 | 20 | Ya | `dibuka` (penuh, otomatis ditutup) |
-| Pelatihan Kurasi Kemasan dan Sertifikasi Halal (2 hari) | pelatihan | Aula Diskop UKM Lebak | 28 sampai 29 Des 2026 | 35 | 28 | Tidak | `dibuka` |
+Seluruh angka `terisi` pada `Event` dijamin sinkron 1:1 dengan jumlah dokumen nyata di `EventRegistration`:
 
-### 4.2 Seed Sintesa (`seeders/sintesaSeeder.js`, Fariz)
+| Nama | Jenis | Lokasi | Kuota | Terisi (Nyata) | Syarat kurasi | Status |
+|------|-------|--------|-------|----------------|---------------|--------|
+| Pameran Hari Koperasi (Harkop) Kab. Lebak 2026 | pameran | Alun-Alun Rangkasbitung | 30 | 2 | Ya | `dibuka` |
+| Gelar Produk Hari UMKM Nasional Tingkat Kabupaten | pameran | Plaza Lebak Rangkasbitung | 20 | 1 | Ya | `dibuka` |
+| Pelatihan Kurasi Kemasan dan Sertifikasi Halal | pelatihan | Aula Diskop UKM Kab. Lebak | 35 | 1 | Tidak | `dibuka` |
 
-- `SintesaQuota` tahun berjalan: `total = 100`, `terpakai = 58` (sisa 42).
-- 4 pengajuan contoh: `diajukan`, `dijadwalkan` (19 November 2026 09.00 WIB), `desain_dikerjakan`, `selesai`.
+### 4.2 Seed Sintesa (`seeders/index.js`)
+
+- `SintesaQuota` tahun berjalan: `total = 100`, `terpakai = 2` (sisa 98 — sinkron dengan 2 pesanan yang sudah melewati penugasan desainer).
+- 3 pengajuan contoh jalur cepat digital: `SIN-2026-001` (`desain_dikerjakan`, siap diuji tombol **ACC Desain** daring oleh UMKM Aren Jaya), `SIN-2026-002` (`diajukan`, siap diuji tombol **Langsung Proses Desain** oleh Staf), dan `SIN-2026-003` (`siap_diambil`, Lolos QC Manajer siap serah terima Front Office).
 
 ### 4.3 Seed forum (`seeders/forumSeeder.js`, Abdullah)
 
@@ -324,40 +326,44 @@ POST   /forum/posts/:id/sembunyikan      staf, kabid   body: { alasan }
 
 | No | Kriteria | Kondisi Terpenuhi |
 |----|----------|------------------|
-| AC-14-01 | Pengajuan hanya untuk produk berstatus `terkurasi` **dan** UMKM punya dokumen NIB berstatus `valid` | Jika tidak, form menampilkan syarat yang belum terpenuhi |
-| AC-14-02 | Form: pilih produk, jenis fasilitasi (desain kemasan, desain label, keduanya), kondisi kemasan saat ini, target pasar, unggah foto kemasan eksisting (maksimal 3), usulan tanggal konsultasi | Semua field tervalidasi |
-| AC-14-03 | Gratis untuk **satu komoditas (produk) per tahun** per UMKM | Pengajuan kedua pada tahun yang sama 409 (kecuali yang sebelumnya `ditolak` atau `dibatalkan`) |
-| AC-14-04 | Kartu "Kuota Subsidi Cetak" menampilkan sisa dari total (contoh 42 dari 100 paket) | Angka dari `SintesaQuota` tahun berjalan |
-| AC-14-05 | Usulan tanggal konsultasi minimal 3 hari kerja dari hari ini dan hari kerja (Senin sampai Jumat) | Validasi tanggal |
-| AC-14-06 | Setelah diajukan, UMKM melihat timeline vertikal: Diajukan, Dijadwalkan, Desain Dikerjakan, Selesai; tahap aktif disorot | Timeline mengikuti status |
-| AC-14-07 | Staf melihat antrean pengajuan dengan tombol "Atur Jadwal"; mengatur jadwal final mengubah status ke `dijadwalkan` | Jadwal final tampil di sisi UMKM |
-| AC-14-08 | Staf menetapkan nama desainer/konsultan dan mengubah status ke `desain_dikerjakan`; saat itu kuota subsidi cetak berkurang 1 paket secara atomik | Jika kuota habis, perubahan ditolak dengan pesan |
-| AC-14-09 | Staf menandai `selesai` setelah desain disetujui UMKM (ACC cetak) dan dapat mencatat catatan hasil | Status akhir tersimpan |
+| AC-14-01 | Pengajuan hanya untuk produk berstatus `terkurasi` **dan** UMKM punya dokumen NIB berstatus `valid` | Profil usaha & NIB terisi otomatis di form (0 menit antre registrasi Front Office) |
+| AC-14-02 | Form: pilih produk terkurasi, lingkup fasilitasi (`desain_kemasan`, `desain_label`, `keduanya`), metode konsultasi (`daring` [default cepat] atau `tatap_muka`), spesifikasi kemasan (`jenisBahan`, `ukuranKemasan`, `jumlahCetak` pcs), target pasar, dan brief kendala kemasan | Semua field tervalidasi; tanggal kunjungan hanya wajib bila memilih `tatap_muka` |
+| AC-14-03 | Gratis untuk **satu komoditas (produk) per tahun** per UMKM | Pengajuan kedua pada tahun yang sama ditolak 422/409 (kecuali yang sebelumnya `ditolak` atau `dibatalkan`) |
+| AC-14-04 | Kartu "Kuota Subsidi Cetak" menampilkan sisa dari total (contoh 98 dari 100 paket) | Angka dari `SintesaQuota` tahun berjalan |
+| AC-14-05 | Bila memilih sesi `tatap_muka`, usulan tanggal kunjungan minimal 2 hari ke depan | Jalur `daring` tidak mewajibkan jadwal kunjungan awal |
+| AC-14-06 | Setelah diajukan, UMKM melihat pelacak progres 4 tahap digital SOP SINTESA: (1) Brief & Konsultasi, (2) Desain & ACC Daring, (3) Cetak, Produksi & QC, (4) Siap Diambil / Selesai | Tahap aktif disorot sesuai status |
+| AC-14-07 | Staf dapat langsung menekan **"Langsung Proses Desain"** dari `diajukan` (jalur cepat digital) atau menetapkan jadwal final (`dijadwalkan`) bila `tatap_muka`, serta dapat membaca modal **Brief** lengkap UMKM | Memangkas birokrasi penjadwalan ganda |
+| AC-14-08 | Staf menetapkan nama desainer (+ tautan/catatan draf proofing) dan mengubah status ke `desain_dikerjakan`; kuota subsidi cetak berkurang **1 paket secara atomik hanya satu kali** | Pembaruan draf pada `desain_dikerjakan` tidak memotong kuota ulang |
+| AC-14-09 | UMKM dapat menyetujui draf secara daring (**"Setujui Desain / ACC Masuk Cetak"** → otomatis `produksi_qc`), Manajer QC memverifikasi mutu (`siap_diambil`), dan Front Office mencatat serah terima fisik 1x kunjungan (`selesai`) | Transisi mundur/loncat ilegal ditolak `409 Conflict` |
 | AC-14-10 | Staf dapat menolak pengajuan dengan alasan (mis. produk tidak memenuhi syarat); kuota tidak berkurang | Alasan terlihat UMKM |
 | AC-14-11 | UMKM dapat membatalkan pengajuan selama status `diajukan` atau `dijadwalkan` | Setelah desain dikerjakan tidak bisa dibatalkan |
 | AC-14-12 | Setiap perubahan status tercatat di `timeline` dengan waktu dan pelaku | Riwayat lengkap |
 | AC-14-13 | Foto kemasan dikompres seperti foto produk (di bawah 300 KB) | Ukuran sesuai |
 
-### 7.3 Logika
+### 7.3 Logika (Rekayasa Proses Bisnis / BPR Digital SOP Resmi Rumah Kemasan SINTESA)
 
-**State machine Sintesa:**
+Berdasarkan **SOP Resmi Layanan Rumah Kemasan SINTESA Dinkop & UKM Kab. Lebak**, 7 tahapan fisik manual (*01 Penerimaan Front Office 5–10 mnt → 02 Konsultasi & Pemesanan 20–45 mnt → 03 Desain 1–4 jam → 04 Cetak 1–4 jam → 05 Produksi Packaging 3–7 jam → 06 Quality Control Manajer 1–3 jam → 07 Penyerahan Produk Kemasan oleh Front Office 3–5 hari kerja*) dipangkas menjadi **4 tahapan jalur cepat digital** agar pelaku UMKM cukup datang fisik **1 kali** saat kemasan siap diambil:
+
+**State machine Sintesa (terjaga ketat, transisi mundur/loncat ilegal ditolak `409 Conflict`):**
 ```
-diajukan --[staf: atur jadwal]--> dijadwalkan
-dijadwalkan --[staf: tetapkan desainer]--> desain_dikerjakan     (kuota cetak -1, atomik)
-desain_dikerjakan --[staf: tandai selesai]--> selesai
+diajukan --[jalur cepat daring: staf tetapkan desainer]--> desain_dikerjakan  (kuota cetak -1, atomik)
+diajukan --[opsional tatap muka: staf atur jadwal]--> dijadwalkan
+dijadwalkan --[staf: tetapkan desainer]--> desain_dikerjakan                  (kuota cetak -1, atomik)
+desain_dikerjakan --[umkm: ACC desain daring / staf: mulai produksi]--> produksi_qc
+produksi_qc --[staf/manajer QC: lolos quality control]--> siap_diambil
+siap_diambil --[front office: serah terima fisik 1x kunjungan]--> selesai
 diajukan/dijadwalkan --[umkm: batalkan]--> dibatalkan
 diajukan/dijadwalkan --[staf: tolak]--> ditolak
 ```
 
-**Kuota subsidi cetak atomik:**
+**Kuota subsidi cetak atomik:** dipotong **hanya 1 kali** saat pertama kali transisi dari `diajukan` atau `dijadwalkan` ke `desain_dikerjakan` (pembaruan tautan/catatan draf pada status `desain_dikerjakan` tidak memotong kuota ulang):
 ```js
 const q = await SintesaQuota.findOneAndUpdate(
   { tahun, $expr: { $lt: ['$terpakai', '$total'] } },
   { $inc: { terpakai: 1 } },
   { new: true }
 );
-if (!q) throw new AppError('Kuota subsidi cetak tahun ini sudah habis', 409);
-// lanjut mengubah status; jika gagal, $inc: { terpakai: -1 }
+if (!q) throw new AppError('Kuota subsidi cetak kemasan dinas tahun ini sudah habis', 409);
 ```
 
 **Batas satu per tahun:** `SintesaRequest.exists({ businessId, tahun, status: { $nin: ['ditolak','dibatalkan'] } })`.
@@ -372,14 +378,28 @@ if (!q) throw new AppError('Kuota subsidi cetak tahun ini sudah habis', 409);
   productId: ObjectId (ref Product, required),
   tahun: { type: Number, required: true },
   jenisFasilitasi: { type: String, enum: ['desain_kemasan','desain_label','keduanya'], required: true },
+  metodeKonsultasi: { type: String, enum: ['daring','tatap_muka'], default: 'daring' },
+  spesifikasiKemasan: {
+    jenisBahan: String, ukuranKemasan: String, jumlahCetak: { type: Number, min: 50, max: 5000, default: 500 }
+  },
   kondisiKemasan: String (required),
   targetPasar: String (required),
   fotoKemasan: [{ path: String, ukuran: Number }],
-  usulanJadwal: { type: Date, required: true },
+  usulanJadwal: Date,
   jadwalFinal: Date,
   desainerNama: String,
-  status: { type: String, default: 'diajukan', index: true,
-            enum: ['diajukan','dijadwalkan','desain_dikerjakan','selesai','ditolak','dibatalkan'] },
+  tautanDesain: String,
+  catatanDesainer: String,
+  accDesainAt: Date,
+  produksiInfo: {
+    operatorCetak: String, operatorPackaging: String,
+    qcManajerNama: String, qcPassedAt: Date, catatanQc: String,
+    estimasiSelesai: Date, diserahkanOleh: String, diserahkanAt: Date
+  },
+  status: {
+    type: String, default: 'diajukan', index: true,
+    enum: ['diajukan','dijadwalkan','desain_dikerjakan','produksi_qc','siap_diambil','selesai','ditolak','dibatalkan']
+  },
   alasanTolak: String, catatanHasil: String,
   timeline: [{ at: Date, oleh: ObjectId, status: String, catatan: String }],
   timestamps: true
@@ -393,15 +413,18 @@ if (!q) throw new AppError('Kuota subsidi cetak tahun ini sudah habis', 409);
 
 ```
 GET   /sintesa/kuota                        umkm, staf, kabid
-GET   /sintesa/syarat                       umkm   -> daftar produk yang memenuhi syarat + alasan yang belum
-POST  /sintesa                              umkm (requireActiveUmkm)   (multipart foto)
+GET   /sintesa/syarat                       umkm   -> profil terverifikasi + daftar produk terkurasi + kelayakan
+POST  /sintesa                              umkm (requireActiveUmkm)
 GET   /sintesa/mine                         umkm
 GET   /sintesa/:id                          umkm(pemilik), staf, kabid
 POST  /sintesa/:id/batalkan                 umkm(pemilik)
-GET   /sintesa                              staf, kabid   ?status=&page=
+POST  /sintesa/:id/acc-desain               umkm(pemilik, requireActiveUmkm) -> ACC draf daring, otomatis masuk produksi_qc
+GET   /sintesa                              staf, kabid   ?status=
 POST  /sintesa/:id/jadwal                   staf, kabid   body: { jadwalFinal }
-POST  /sintesa/:id/desainer                 staf, kabid   body: { desainerNama }
-POST  /sintesa/:id/selesai                  staf, kabid   body: { catatanHasil? }
+POST  /sintesa/:id/desainer                 staf, kabid   body: { desainerNama, tautanDesain?, catatanDesainer? }
+POST  /sintesa/:id/produksi                 staf, kabid   body: { operatorCetak?, operatorPackaging?, estimasiHari? }
+POST  /sintesa/:id/siap-diambil             staf, kabid   body: { qcManajerNama?, catatanQc? }
+POST  /sintesa/:id/selesai                  staf, kabid   body: { catatanHasil?, diserahkanOleh? }
 POST  /sintesa/:id/tolak                    staf, kabid   body: { alasan }
 ```
 
@@ -428,14 +451,15 @@ POST  /sintesa/:id/tolak                    staf, kabid   body: { alasan }
 | AC-15-03 | Kartu "Antrean Hari Ini": jumlah akun menunggu persetujuan, kurasi menunggu verifikasi, kurasi menunggu approval (khusus `kabid`), RFQ menunggu verifikasi, RFQ kuota penuh | Tiap angka berupa tautan ke antreannya |
 | AC-15-04 | Kartu "Agenda Pembinaan": 3 event terdekat dengan kuota terisi | Dari modul event |
 | AC-15-05 | Kartu "Forum Terbaru": 3 thread terbaru dan thread tersemat | Dari modul forum |
-| AC-15-06 | Tombol "Unduh Rekapitulasi (.xlsx)" menghasilkan berkas dengan lembar: Ringkasan KPI, Sebaran per Kecamatan, Produk Terkurasi | Isi sama dengan layar |
-| AC-15-07 | Filter periode (30 hari, 90 hari, tahun ini) memengaruhi KPI berbasis waktu (RFQ terpenuhi, Sintesa) | Angka berubah sesuai filter |
-| AC-15-08 | Dasbor UMKM menampilkan kartu: Produk Saya (jumlah per status), status kurasi terbaru, jumlah RFQ terbuka yang cocok, jadwal Sintesa terdekat, event yang diikuti | Data hanya milik UMKM itu |
-| AC-15-09 | Dasbor UMKM menampilkan tabel "Status Pengajuan Terbaru" (kurasi, Sintesa, event) | 5 terbaru |
+| AC-15-06 | Tombol "Unduh Rekapitulasi & Sensus (.xlsx)" menghasilkan berkas Excel 3 lembar: Rekapitulasi 28 Kecamatan, Antrean Kurasi Aktif, dan Basis Data Makro Sensus Dinkop (141.436 UMKM & 17 KBLI) | Isi konsisten dengan layar |
+| AC-15-07 | Filter periode (30 hari, 90 hari, tahun ini) memengaruhi KPI berbasis waktu | Angka berubah sesuai filter |
+| AC-15-08 | Dasbor UMKM menampilkan kartu: Status Akun & NIB, Produk Terkurasi, Pesanan RFQ Cocok, serta Status Kemasan Sintesa & Pameran | Data hanya milik UMKM itu |
+| AC-15-09 | Dasbor UMKM menampilkan daftar "Status Pengajuan Terakhir" serta pintasan layanan terintegrasi | 5 terbaru |
 | AC-15-10 | UMKM `menunggu_persetujuan` dan `ditolak` melihat banner status dan daftar langkah berikutnya, bukan angka kosong | Banner sesuai status |
-| AC-15-11 | `mitra` diarahkan ke halaman RFQ miliknya (mitra tidak punya dasbor analitik) | Redirect sesuai |
-| AC-15-12 | Dasbor selesai dimuat dalam 3 detik; hasil agregasi di-cache 60 detik di memori | Beban database ringan |
+| AC-15-11 | `mitra` memiliki Dasbor Kemitraan B2B (`/mitra/dasbor`) yang menampilkan KPI RFQ aktif, jumlah UMKM/kecamatan pemasok tergabung, PO terbit, dan nilai transaksi agregasi | Terhubung ke `GET /dashboard/mitra` |
+| AC-15-12 | Dasbor selesai dimuat dalam 3 detik | Beban database ringan |
 | AC-15-13 | Dasbor responsif: grid 4 kolom turun menjadi 2 dan 1 kolom di layar kecil | Diuji di 360 px |
+| AC-15-14 | Dasbor Analitik Dinas menampilkan **Peta Makro Populasi UMKM Resmi Dinkop & UKM Kab. Lebak (141.436 Unit)**: Kelas Usaha (Mikro 141.286, Kecil 89, Menengah 61), Kesenjangan NIB (428 Ber-NIB vs 141.008 Belum Ber-NIB), Demografi Gender, Metode Pemasaran, dan tabel interaktif **17 Sektor KBLI** | Sektor KBLI C & KBLI I diberi lencana prioritas kurasi SIPK |
 
 ### 8.3 Definisi Metrik (sumber kebenaran tunggal)
 
@@ -444,9 +468,10 @@ POST  /sintesa/:id/tolak                    staf, kabid   body: { alasan }
 | UMKM Produk Terdaftar | Jumlah `User` role `umkm` berstatus `aktif` |
 | Produk Lolos Kurasi | Jumlah `Product` berstatus `terkurasi` |
 | RFQ Terpenuhi | Jumlah `RFQ` berstatus `terpenuhi` (dalam periode filter, berdasarkan `terpenuhiAt`) |
-| Antrean Sintesa | Jumlah `SintesaRequest` berstatus `diajukan`, `dijadwalkan`, atau `desain_dikerjakan` |
+| Antrean Sintesa | Jumlah `SintesaRequest` aktif berstatus `diajukan`, `dijadwalkan`, `desain_dikerjakan`, `produksi_qc`, atau `siap_diambil` |
 | UMKM aktif per kecamatan | `BusinessProfile` dikelompokkan per `kecamatan` untuk user `aktif` |
 | Legalitas lengkap | UMKM yang semua dokumen wajib kategorinya berstatus `valid` (pakai `documentService.getRequiredDocs`) |
+| Basis Data Makro Sensus Dinkop (`sensusDinkop`) | Data populasi makro resmi Dinkop & UKM Kab. Lebak (`constants/dinkopCensusData.js`): **141.436 UMKM** (Mikro 141.286, Kecil 89, Menengah 61), Kepemilikan NIB (**428 Ber-NIB [0,30%]** vs **141.008 Non-NIB [99,70%]**), Gender, Metode Pemasaran, serta **17 Sektor KBLI** (dengan penanda prioritas kurasi SIPK pada KBLI C & KBLI I) — ditampilkan di Dasbor Analitik Dinas dan diekspor pada Sheet ke-3 Excel Dinas |
 
 ```js
 // contoh: sebaran per kecamatan
@@ -461,9 +486,10 @@ BusinessProfile.aggregate([
 ### 8.4 Endpoint
 
 ```
-GET /dashboard/dinas        staf, kabid   ?periode=30d|90d|tahun
-GET /dashboard/dinas/export staf, kabid   -> .xlsx
+GET /dashboard/dinas        staf, kabid   ?periode=30d|90d|tahun  (termasuk antreanVerifikasi & sensusDinkop)
+GET /dashboard/dinas/export staf, kabid   -> .xlsx (3 Sheet: Rekap 28 Kecamatan, Antrean Kurasi, & Basis Data Makro Dinkop 141.436 UMKM)
 GET /dashboard/umkm         umkm
+GET /dashboard/mitra        mitra         -> ringkasan KPI RFQ & nilai PO mitra
 ```
 
 Tidak ada skema database baru. Cache memakai objek `Map` dengan kunci `dinas:{periode}` dan `umkm:{businessId}`.
@@ -537,8 +563,7 @@ Tidak ada skema baru selain penambahan field `instansi` pada `User` (untuk mitra
 - Notifikasi email atau push untuk event, balasan forum, atau jadwal Sintesa
 - Unggah lampiran pada forum
 - Pembayaran biaya pameran atau pelatihan
-- Dasbor untuk `mitra`
-- Integrasi data PL-KUMKM pusat
+- Integrasi API langsung ke server PL-KUMKM pusat (basis data sensus resmi tingkat kabupaten Dinkop Lebak 141.436 UMKM telah diintegrasikan melalui `constants/dinkopCensusData.js`)
 - Reaksi, mention, dan thread bersarang pada forum
 
 ---

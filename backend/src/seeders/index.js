@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import PDFDocument from 'pdfkit';
+import sharp from 'sharp';
 import { connectDB, disconnectDB } from '../config/db.js';
 import { env } from '../config/env.js';
 import LegalDocument from '../models/LegalDocument.js';
@@ -18,8 +19,42 @@ import ForumThread from '../models/ForumThread.js';
 import ForumPost from '../models/ForumPost.js';
 import AuditLog from '../models/AuditLog.js';
 import poService from '../modules/po/service.js';
+import { checksAwal, butirTidakBerlaku } from '../modules/kurasi/rules.js';
+import { saveProductPhoto, removeProductPhotoDir } from '../utils/files.js';
 import { seedUsers } from './userSeeder.js';
 import { seedBusinesses } from './businessSeeder.js';
+
+function checksSemuaValid(kategori) {
+  const base = checksAwal(kategori);
+  const na = new Set(butirTidakBerlaku(kategori));
+  for (const k of Object.keys(base)) {
+    if (!na.has(k)) base[k] = { status: 'valid' };
+  }
+  return base;
+}
+
+async function generateSeedProductPhoto(productId, palette) {
+  await removeProductPhotoDir(productId);
+  const [bg1, bg2, accent] = palette;
+  const svg = `<svg width="800" height="600" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="${bg1}"/>
+        <stop offset="100%" stop-color="${bg2}"/>
+      </linearGradient>
+    </defs>
+    <rect width="800" height="600" fill="url(#g)"/>
+    <circle cx="650" cy="120" r="180" fill="${accent}" fill-opacity="0.16"/>
+    <circle cx="140" cy="490" r="210" fill="${accent}" fill-opacity="0.12"/>
+    <rect x="240" y="130" width="320" height="340" rx="28" fill="#ffffff" fill-opacity="0.14" stroke="${accent}" stroke-opacity="0.45" stroke-width="3"/>
+    <rect x="285" y="185" width="230" height="150" rx="16" fill="${accent}" fill-opacity="0.85"/>
+    <rect x="285" y="365" width="230" height="22" rx="8" fill="#ffffff" fill-opacity="0.75"/>
+    <rect x="320" y="402" width="160" height="14" rx="6" fill="#ffffff" fill-opacity="0.45"/>
+  </svg>`;
+  const pngBuf = await sharp(Buffer.from(svg)).png().toBuffer();
+  const saved = await saveProductPhoto(productId, pngBuf);
+  return [{ ...saved, urutan: 0 }];
+}
 
 /**
  * Buat berkas PDF contoh asli untuk dokumen legalitas seed agar fitur "Lihat Berkas" berfungsi penuh.
@@ -383,9 +418,26 @@ export async function runSeeders() {
       statusKurasi: 'draf',
     },
   ]);
-  console.log(`  produk: ${products.length} dibuat (4 terkurasi, 3 antrean kurasi, 1 draf)`);
 
-  // 4. Pengajuan Kurasi (PBI-04): Sinkron 100% dengan Produk & Dasbor Dinas!
+  // Hasilkan foto WebP + thumbnail 400px nyata (<300 KB) untuk setiap produk seed (PBI-03 AC-03-05 & AC-03-08)
+  const palettes = [
+    ['#0F2A4F', '#1E3A8A', '#F59E0B'], // Kain Tenun Baduy
+    ['#78350F', '#B45309', '#FCD34D'], // Gula Aren Semut
+    ['#1C1917', '#44403C', '#D97706'], // Kopi Robusta Hariang
+    ['#713F12', '#CA8A04', '#FEF08A'], // Sale Pisang Siuh
+    ['#451A03', '#92400E', '#FBBF24'], // Sirup Nira Aren
+    ['#365314', '#4D7C0F', '#BEF264'], // Tas Koja Baduy
+    ['#7C2D12', '#C2410C', '#FDBA74'], // Gula Aren Cetak Koin
+    ['#1E1B4B', '#312E81', '#C7D2FE'], // Selendang Tenun Poleng (Draf siap Ajukan Kurasi!)
+  ];
+  for (let i = 0; i < products.length; i += 1) {
+    const fotos = await generateSeedProductPhoto(products[i]._id, palettes[i % palettes.length]);
+    products[i].fotos = fotos;
+    await Product.updateOne({ _id: products[i]._id }, { $set: { fotos } });
+  }
+  console.log(`  produk: ${products.length} dibuat lengkap dengan foto WebP & thumbnail (4 terkurasi, 3 antrean kurasi, 1 draf)`);
+
+  // 4. Pengajuan Kurasi (PBI-04): Sinkron 100% dengan rules.js, Produk & Dasbor Dinas!
   await KurasiSubmission.deleteMany({});
   const [prodTenun, prodGula, prodKopi, prodSale, prodSirup, prodKoja, prodGulaKoin] = products;
 
@@ -400,6 +452,7 @@ export async function runSeeders() {
       assignedTo: staf1._id,
       tahapAktif: 4,
       putaran: 1,
+      checks: checksSemuaValid('kriya_tenun'),
       keputusan: {
         hasil: 'setuju',
         grade: 'A',
@@ -418,6 +471,7 @@ export async function runSeeders() {
       assignedTo: staf1._id,
       tahapAktif: 4,
       putaran: 1,
+      checks: checksSemuaValid('olahan_pangan'),
       keputusan: {
         hasil: 'setuju',
         grade: 'A',
@@ -436,6 +490,7 @@ export async function runSeeders() {
       assignedTo: staf2._id,
       tahapAktif: 4,
       putaran: 1,
+      checks: checksSemuaValid('olahan_pangan'),
       keputusan: {
         hasil: 'setuju',
         grade: 'A',
@@ -454,6 +509,7 @@ export async function runSeeders() {
       assignedTo: staf1._id,
       tahapAktif: 4,
       putaran: 1,
+      checks: checksSemuaValid('olahan_pangan'),
       keputusan: {
         hasil: 'setuju',
         grade: 'B',
@@ -474,6 +530,7 @@ export async function runSeeders() {
       assignedTo: null,
       tahapAktif: 1,
       putaran: 1,
+      checks: checksAwal('olahan_pangan'),
       riwayat: [
         {
           at: new Date(now.getTime() - 3 * 60 * 60 * 1000),
@@ -494,6 +551,10 @@ export async function runSeeders() {
       assignedTo: staf1._id,
       tahapAktif: 2,
       putaran: 1,
+      checks: {
+        ...checksAwal('kriya_tenun'),
+        profil: { status: 'valid' },
+      },
       riwayat: [
         {
           at: new Date(now.getTime() - 5 * 60 * 60 * 1000),
@@ -523,6 +584,7 @@ export async function runSeeders() {
       assignedTo: staf2._id,
       tahapAktif: 4,
       putaran: 1,
+      checks: checksSemuaValid('olahan_pangan'),
       rekomendasi: {
         hasil: 'setuju',
         catatan: 'Dokumen NIB, P-IRT, Halal, dan Uji Umur Simpan 12 bulan lengkap dan valid.',
