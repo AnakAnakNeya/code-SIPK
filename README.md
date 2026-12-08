@@ -132,5 +132,5 @@ code-SIPK/
 * **Anggota Tim**:
   1. **Naila Hafidz Bachtiar** (NIM: 1202220010)
   2. **Muhammad Fariz Eka Putra** (NIM: 1202223099)
-  3. **Abdullah Muchtar Rasyid** (NIM: 1202224111)
+  3. **Abdullah Muchtar Rasyid** (NIM: 102022300227)
 * **Instansi Mitra Studi Kasus**: Dinas Koperasi dan Usaha Kecil Menengah Kabupaten Lebak, Jl. Abdi Negara No. 3, Rangkasbitung Barat, Kec. Rangkasbitung, Kabupaten Lebak, Banten 42312.
