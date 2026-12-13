@@ -34,10 +34,10 @@ const FILTER_TABS = [
 const BUTIR_LABELS = {
   profil: 'Profil & Identitas Usaha',
   nib: 'Salinan NIB OSS-RBA (13 Digit)',
-  spp_irt: 'Sertifikat Pangan P-IRT',
+  spp_irt: 'Sertifikat Pangan P-IRT (Dinkes Kab. Lebak)',
   halal: 'Sertifikat Halal BPJPH',
-  hak_merek: 'Sertifikat HKI Merek Dagang (Opsional Kriya)',
-  uji_umur_simpan: 'Laporan Uji Umur Simpan / Labkesda',
+  hak_merek: 'Sertifikat HKI Merek Dagang (DJKI Kemenkum)',
+  uji_umur_simpan: 'Laporan Uji Mutu & Umur Simpan (PT Cipta Karya Pangan Pasundan)',
   kemasan_label: 'Foto Produk, Kelayakan Kemasan & Label',
 };
 

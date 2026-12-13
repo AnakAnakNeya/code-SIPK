@@ -173,15 +173,50 @@ export function ProfilUsahaPage() {
   const DOC_LIST =
     profile.kategoriUtama === 'kriya_tenun'
       ? [
-          { jenis: 'nib', label: 'NIB (Nomor Induk Berusaha)', wajib: true },
-          { jenis: 'hak_merek', label: 'Sertifikat HKI / Merek Dagang', wajib: false },
+          {
+            jenis: 'nib',
+            label: 'NIB (Nomor Induk Berusaha)',
+            penerbit: 'OSS-RBA (Kementerian Investasi / BKPM)',
+            wajib: true,
+          },
+          {
+            jenis: 'hak_merek',
+            label: 'Sertifikat HKI / Merek Dagang',
+            penerbit: 'Direktorat Jenderal Kekayaan Intelektual (DJKI) Kemenkum',
+            wajib: false,
+          },
         ]
       : [
-          { jenis: 'nib', label: 'NIB (Nomor Induk Berusaha)', wajib: true },
-          { jenis: 'spp_irt', label: 'Sertifikat SPP-IRT', wajib: true },
-          { jenis: 'halal', label: 'Sertifikat Halal (BPJPH)', wajib: true },
-          { jenis: 'uji_umur_simpan', label: 'Hasil Uji Umur Simpan / Lab', wajib: true },
-          { jenis: 'hak_merek', label: 'Sertifikat HKI / Merek Dagang', wajib: false },
+          {
+            jenis: 'nib',
+            label: 'NIB (Nomor Induk Berusaha)',
+            penerbit: 'OSS-RBA (Kementerian Investasi / BKPM)',
+            wajib: true,
+          },
+          {
+            jenis: 'spp_irt',
+            label: 'Sertifikat SPP-IRT',
+            penerbit: 'Dinas Kesehatan Kabupaten Lebak',
+            wajib: true,
+          },
+          {
+            jenis: 'halal',
+            label: 'Sertifikat Halal (BPJPH)',
+            penerbit: 'Badan Penyelenggara Jaminan Produk Halal (BPJPH)',
+            wajib: true,
+          },
+          {
+            jenis: 'uji_umur_simpan',
+            label: 'Hasil Uji Mutu & Umur Simpan',
+            penerbit: 'PT Cipta Karya Pangan Pasundan (Lab. Teknologi Pangan)',
+            wajib: true,
+          },
+          {
+            jenis: 'hak_merek',
+            label: 'Sertifikat HKI / Merek Dagang',
+            penerbit: 'Direktorat Jenderal Kekayaan Intelektual (DJKI) Kemenkum',
+            wajib: false,
+          },
         ];
 
   return (
@@ -326,6 +361,11 @@ export function ProfilUsahaPage() {
                           <span className="text-[10px] text-rose-500 font-semibold shrink-0">*wajib</span>
                         )}
                       </div>
+                      {item.penerbit && (
+                        <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                          Penerbit: {item.penerbit}
+                        </p>
+                      )}
 
                       <div className="mt-1 flex items-center gap-2">
                         {doc ? (

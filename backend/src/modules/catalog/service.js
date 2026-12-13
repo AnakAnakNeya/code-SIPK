@@ -167,14 +167,20 @@ export async function exportCatalogPdf(query = {}) {
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
-    // Kop Dinas
+    // Kop Dinas Resmi (Perbup Lebak No. 12 Tahun 2023)
     doc.fontSize(11).font('Helvetica-Bold').text('PEMERINTAH KABUPATEN LEBAK', { align: 'center' });
     doc
       .fontSize(13)
-      .text('DINAS KOPERASI DAN USAHA KECIL DAN MENENGAH', { align: 'center' });
+      .text('DINAS KOPERASI, USAHA KECIL DAN MENENGAH', { align: 'center' });
     doc
       .fontSize(8.5)
       .font('Helvetica')
+      .text('Jalan R.Tg. Hardiwinangun No. 02, Rangkasbitung | Telp./Fax. (0252) 209760', {
+        align: 'center',
+      });
+    doc
+      .fontSize(8.5)
+      .font('Helvetica-Bold')
       .text('E-KATALOG RESMI KOMODITAS UNGGULAN UMKM TERKURASI DAERAH', { align: 'center' });
     doc.moveDown(0.5);
 

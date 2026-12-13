@@ -120,17 +120,17 @@ export const poService = {
         .text('PEMERINTAH KABUPATEN LEBAK', { align: 'center' });
       doc
         .fontSize(14)
-        .text('DINAS KOPERASI DAN USAHA KECIL DAN MENENGAH', { align: 'center' });
+        .text('DINAS KOPERASI, USAHA KECIL DAN MENENGAH', { align: 'center' });
       doc
         .fontSize(9)
         .font('Helvetica')
         .text(
-          'Jl. Abdi Negara No. 3, Rangkasbitung Barat, Kec. Rangkasbitung, Kab. Lebak, Banten 42312',
-          { align: 'center' }
+          'Jalan R.Tg. Hardiwinangun No. 02, Rangkasbitung, Kabupaten Lebak, Banten',
+          { align: 'center' },
         );
       doc
         .fontSize(8)
-        .text('Pos-el: dinkopukm@lebakkab.go.id | Laman: dinkopukm.lebakkab.go.id', {
+        .text('Telp./Fax. (0252) 209760 | Dasar Hukum: Perbup Lebak No. 12 Tahun 2023', {
           align: 'center',
         });
       doc.moveDown(0.5);

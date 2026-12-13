@@ -140,7 +140,7 @@ export function DashboardUmkmPage() {
             </div>
           </div>
           <p className="text-xs text-slate-600">
-            Silakan perbarui profil legalitas Anda di menu Profil Usaha atau hubungi kantor Dinas Koperasi & UMKM Lebak di Plaza Lebak Rangkasbitung.
+            Silakan perbarui profil legalitas Anda di menu Profil Usaha atau hubungi kantor Dinas Koperasi, Usaha Kecil dan Menengah Kabupaten Lebak di Jl. R.Tg. Hardiwinangun No. 02, Rangkasbitung (Telp. (0252) 209760).
           </p>
         </div>
       )}
