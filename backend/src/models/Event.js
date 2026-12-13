@@ -54,6 +54,26 @@ const eventSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    // Skema resmi Seleksi Peserta Pameran UMKM Dinkop Lebak (Dokumen 2.4):
+    // 'dinas' = Fasilitasi Dinas Koperasi & UKM (stand gratis), 'eo' = Dikelola Event Organizer (berbayar)
+    penyelenggara: {
+      type: String,
+      enum: ['dinas', 'eo'],
+      default: 'dinas',
+    },
+    biayaStand: {
+      type: String,
+      enum: ['gratis', 'berbayar'],
+      default: 'gratis',
+    },
+    namaEo: {
+      type: String,
+      trim: true,
+    },
+    infoBiaya: {
+      type: String,
+      trim: true,
+    },
     status: {
       type: String,
       enum: ['draf', 'dibuka', 'ditutup'],

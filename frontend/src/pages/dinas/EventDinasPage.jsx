@@ -41,6 +41,10 @@ export function EventDinasPage() {
   const [formData, setFormData] = useState({
     nama: '',
     jenis: 'pameran',
+    penyelenggara: 'dinas',
+    biayaStand: 'gratis',
+    namaEo: '',
+    infoBiaya: '',
     deskripsi: '',
     lokasi: '',
     tanggalMulai: '',
@@ -97,6 +101,10 @@ export function EventDinasPage() {
       setFormData({
         nama: '',
         jenis: 'pameran',
+        penyelenggara: 'dinas',
+        biayaStand: 'gratis',
+        namaEo: '',
+        infoBiaya: '',
         deskripsi: '',
         lokasi: '',
         tanggalMulai: '',
@@ -286,13 +294,13 @@ export function EventDinasPage() {
               <table className="w-full text-left text-xs text-slate-600">
                 <thead className="bg-slate-50 text-slate-700 uppercase font-semibold border-b border-slate-200">
                   <tr>
-                    <th className="px-5 py-3">Nama Event & Jenis</th>
-                    <th className="px-4 py-3">Jadwal Pelaksanaan</th>
-                    <th className="px-4 py-3">Lokasi</th>
-                    <th className="px-4 py-3">Keterisian Stan</th>
-                    <th className="px-4 py-3">Syarat Kurasi</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-5 py-3 text-right">Aksi</th>
+                    <th className="px-3.5 py-3">Nama Event & Jenis</th>
+                    <th className="px-3 py-3">Jadwal</th>
+                    <th className="px-3 py-3">Lokasi</th>
+                    <th className="px-3 py-3">Stan</th>
+                    <th className="px-3 py-3">Syarat</th>
+                    <th className="px-3 py-3">Status</th>
+                    <th className="px-3.5 py-3 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -302,19 +310,35 @@ export function EventDinasPage() {
 
                     return (
                       <tr key={ev._id} className="hover:bg-slate-50/50 transition">
-                        <td className="px-5 py-4">
-                          <p className="font-bold text-navy-900 text-sm">{ev.nama}</p>
-                          <span
-                            className={`inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                              ev.jenis === 'pameran'
-                                ? 'bg-indigo-50 text-indigo-700'
-                                : 'bg-amber-50 text-amber-700'
-                            }`}
-                          >
-                            {ev.jenis === 'pameran' ? 'Expo Promosi' : 'Pelatihan Kemasan/Halal'}
-                          </span>
+                        <td className="px-3.5 py-3.5">
+                          <p className="font-bold text-navy-900 text-xs leading-snug">{ev.nama}</p>
+                          <div className="flex flex-wrap items-center gap-1 mt-1">
+                            <span
+                              className={`inline-block whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                ev.jenis === 'pameran'
+                                  ? 'bg-indigo-50 text-indigo-700'
+                                  : 'bg-amber-50 text-amber-700'
+                              }`}
+                            >
+                              {ev.jenis === 'pameran' ? 'Expo Promosi' : 'Pelatihan'}
+                            </span>
+                            <span
+                              className={`inline-block whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                ev.penyelenggara === 'eo'
+                                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                  : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              }`}
+                            >
+                              {ev.penyelenggara === 'eo'
+                                ? 'EO • Berbayar'
+                                : 'Dinas • Gratis'}
+                            </span>
+                          </div>
+                          {ev.penyelenggara === 'eo' && ev.namaEo && (
+                            <p className="text-[10px] text-slate-500 mt-1">EO: {ev.namaEo}</p>
+                          )}
                         </td>
-                        <td className="px-4 py-4 whitespace-nowrap">
+                        <td className="px-3 py-3.5 whitespace-nowrap">
                           <p className="font-semibold text-slate-800">
                             {new Date(ev.tanggalMulai).toLocaleDateString('id-ID', {
                               day: 'numeric',
@@ -331,17 +355,17 @@ export function EventDinasPage() {
                             })}
                           </p>
                         </td>
-                        <td className="px-4 py-4">
-                          <div className="flex items-center gap-1.5 text-slate-700 font-medium">
+                        <td className="px-3 py-3.5">
+                          <div className="flex items-center gap-1 text-slate-700 font-medium">
                             <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            <span className="truncate max-w-[150px]">{ev.lokasi}</span>
+                            <span className="truncate max-w-[120px]" title={ev.lokasi}>{ev.lokasi}</span>
                           </div>
                         </td>
-                        <td className="px-4 py-4">
-                          <div className="w-32">
+                        <td className="px-3 py-3.5">
+                          <div className="w-24">
                             <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 mb-1">
                               <span>
-                                {ev.terisi} / {ev.kuota}
+                                {ev.terisi}/{ev.kuota}
                               </span>
                               <span>{pct}%</span>
                             </div>
@@ -355,19 +379,19 @@ export function EventDinasPage() {
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-4 whitespace-nowrap">
+                        <td className="px-3 py-3.5 whitespace-nowrap">
                           {ev.syaratKurasi ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md">
-                              <FileCheck className="w-3 h-3" /> Wajib Terkurasi
+                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md">
+                              <FileCheck className="w-3 h-3" /> Terkurasi
                             </span>
                           ) : (
-                            <span className="text-[11px] text-slate-400">Terbuka Umum</span>
+                            <span className="text-[11px] text-slate-400">Umum</span>
                           )}
                         </td>
-                        <td className="px-4 py-4 whitespace-nowrap">
+                        <td className="px-3 py-3.5 whitespace-nowrap">
                           <Badge status={ev.status} />
                         </td>
-                        <td className="px-5 py-4 text-right">
+                        <td className="px-3.5 py-3.5 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
                             <Button
                               variant="outline"
@@ -458,6 +482,86 @@ export function EventDinasPage() {
                 onChange={(e) => setFormData({ ...formData, lokasi: e.target.value })}
               />
             </div>
+
+            <div className="md:col-span-2">
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Skema Penyelenggaraan & Biaya Stand (SOP Pameran Dinkop) <span className="text-rose-500">*</span>
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFormData({
+                      ...formData,
+                      penyelenggara: 'dinas',
+                      biayaStand: 'gratis',
+                      namaEo: '',
+                      infoBiaya: '',
+                    })
+                  }
+                  className={`text-left p-3 rounded-xl border transition ${
+                    formData.penyelenggara === 'dinas'
+                      ? 'bg-emerald-50 border-emerald-500 ring-1 ring-emerald-500'
+                      : 'bg-white border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <p className="text-xs font-bold text-emerald-900">
+                    Fasilitasi Dinas Koperasi & UKM (Stand Gratis)
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    UMKM binaan dinas, seleksi sesuai tema pameran, biaya stand ditanggung dinas.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFormData({
+                      ...formData,
+                      penyelenggara: 'eo',
+                      biayaStand: 'berbayar',
+                    })
+                  }
+                  className={`text-left p-3 rounded-xl border transition ${
+                    formData.penyelenggara === 'eo'
+                      ? 'bg-amber-50 border-amber-500 ring-1 ring-amber-500'
+                      : 'bg-white border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <p className="text-xs font-bold text-amber-900">
+                    Kerja Sama Event Organizer / EO (Stand Berbayar)
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Pameran hari besar bersama EO, mekanisme seleksi & sewa stand dikelola EO.
+                  </p>
+                </button>
+              </div>
+            </div>
+
+            {formData.penyelenggara === 'eo' && (
+              <>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Nama Event Organizer (EO)
+                  </label>
+                  <Input
+                    placeholder="Contoh: EO Mitra Pameran Kabupaten Lebak"
+                    value={formData.namaEo}
+                    onChange={(e) => setFormData({ ...formData, namaEo: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Keterangan Biaya Stand
+                  </label>
+                  <Input
+                    placeholder="Contoh: Sewa stand berbayar dikelola penuh oleh EO"
+                    value={formData.infoBiaya}
+                    onChange={(e) => setFormData({ ...formData, infoBiaya: e.target.value })}
+                  />
+                </div>
+              </>
+            )}
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">

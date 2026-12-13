@@ -45,7 +45,7 @@ export function EventPublikPage() {
               Agenda Event & Pameran UMKM Daerah
             </h1>
             <p className="text-sm text-slate-300 max-w-2xl">
-              Jadwal expo promosi produk unggulan dan pelatihan kemitraan Dinas Koperasi & UMKM Kabupaten Lebak.
+              Jadwal expo promosi produk unggulan (Fasilitasi Dinas Gratis &amp; Pengelolaan EO Berbayar) serta pelatihan kemitraan Dinas Koperasi, Usaha Kecil dan Menengah Kabupaten Lebak.
             </p>
           </div>
 
@@ -85,16 +85,29 @@ export function EventPublikPage() {
             {events.map((ev) => (
               <Card key={ev._id} className="flex flex-col justify-between overflow-hidden">
                 <CardHeader className="p-6 pb-3">
-                  <div className="flex items-center justify-between gap-2 mb-3">
-                    <span
-                      className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
-                        ev.jenis === 'pameran'
-                          ? 'bg-indigo-50 text-indigo-700'
-                          : 'bg-amber-50 text-amber-700'
-                      }`}
-                    >
-                      {ev.jenis === 'pameran' ? 'Expo Promosi' : 'Pelatihan & Sosialisasi'}
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                          ev.jenis === 'pameran'
+                            ? 'bg-indigo-50 text-indigo-700'
+                            : 'bg-amber-50 text-amber-700'
+                        }`}
+                      >
+                        {ev.jenis === 'pameran' ? 'Expo Promosi' : 'Pelatihan & Sosialisasi'}
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                          ev.penyelenggara === 'eo'
+                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        }`}
+                      >
+                        {ev.penyelenggara === 'eo'
+                          ? 'Pengelolaan EO • Berbayar'
+                          : 'Fasilitasi Dinas • Gratis'}
+                      </span>
+                    </div>
                     {ev.syaratKurasi && (
                       <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md flex items-center gap-1">
                         <FileCheck className="w-3 h-3" /> Wajib Terkurasi
@@ -147,6 +160,13 @@ export function EventPublikPage() {
                         </strong>
                       </span>
                     </div>
+
+                    {ev.infoBiaya && (
+                      <p className="text-[11px] text-slate-600 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-100">
+                        {ev.penyelenggara === 'eo' && ev.namaEo ? `${ev.namaEo} — ` : ''}
+                        {ev.infoBiaya}
+                      </p>
+                    )}
                   </div>
 
                   <div className="pt-2">

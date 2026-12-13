@@ -16,9 +16,13 @@ const eventSchema = z.object({
   lokasi: z.string().min(3),
   tanggalMulai: z.string().min(10),
   tanggalSelesai: z.string().min(10),
-  kuota: z.number().int().min(1).max(1000),
+  kuota: z.coerce.number().int().min(1).max(1000),
   tenggatDaftar: z.string().min(10),
   syaratKurasi: z.boolean().optional(),
+  penyelenggara: z.enum(['dinas', 'eo']).optional().default('dinas'),
+  biayaStand: z.enum(['gratis', 'berbayar']).optional(),
+  namaEo: z.string().max(120).optional(),
+  infoBiaya: z.string().max(250).optional(),
 });
 
 export const eventsController = {

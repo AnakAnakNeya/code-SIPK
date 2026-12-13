@@ -230,16 +230,29 @@ export function EventUmkmPage() {
                 return (
                   <Card key={ev._id} className="flex flex-col justify-between overflow-hidden">
                     <CardHeader className="p-5 pb-3">
-                      <div className="flex items-center justify-between gap-2 mb-2">
-                        <span
-                          className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
-                            ev.jenis === 'pameran'
-                              ? 'bg-indigo-50 text-indigo-700'
-                              : 'bg-amber-50 text-amber-700'
-                          }`}
-                        >
-                          {ev.jenis === 'pameran' ? 'Pameran / Expo' : 'Pelatihan Kemasan/Halal'}
-                        </span>
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                              ev.jenis === 'pameran'
+                                ? 'bg-indigo-50 text-indigo-700'
+                                : 'bg-amber-50 text-amber-700'
+                            }`}
+                          >
+                            {ev.jenis === 'pameran' ? 'Pameran / Expo' : 'Pelatihan Kemasan/Halal'}
+                          </span>
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                              ev.penyelenggara === 'eo'
+                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            }`}
+                          >
+                            {ev.penyelenggara === 'eo'
+                              ? 'Pengelolaan EO • Berbayar'
+                              : 'Fasilitasi Dinas • Gratis'}
+                          </span>
+                        </div>
                         {ev.syaratKurasi && (
                           <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md flex items-center gap-1">
                             <FileCheck className="w-3 h-3" /> Wajib Terkurasi
@@ -293,6 +306,13 @@ export function EventUmkmPage() {
                             </strong>
                           </span>
                         </div>
+
+                        {ev.infoBiaya && (
+                          <p className="text-[11px] text-slate-600 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-100">
+                            {ev.penyelenggara === 'eo' && ev.namaEo ? `${ev.namaEo} — ` : ''}
+                            {ev.infoBiaya}
+                          </p>
+                        )}
                       </div>
 
                       {/* Bar Kuota Stan */}
@@ -472,6 +492,17 @@ export function EventUmkmPage() {
                   })}
               </strong>
             </p>
+            <p className="text-slate-600">
+              Skema Stand:{' '}
+              <strong>
+                {selectedEvent?.penyelenggara === 'eo'
+                  ? `Pengelolaan EO • Berbayar${selectedEvent?.namaEo ? ` (${selectedEvent.namaEo})` : ''}`
+                  : 'Fasilitasi Dinas Koperasi & UKM • Gratis'}
+              </strong>
+            </p>
+            {selectedEvent?.infoBiaya && (
+              <p className="text-slate-600 text-[11px]">{selectedEvent.infoBiaya}</p>
+            )}
             <p className="text-slate-500 text-[11px]">
               Alokasi stan bersifat atomik. Setelah mendaftar, berkas Anda akan diperiksa tim
               verifikator dinas.

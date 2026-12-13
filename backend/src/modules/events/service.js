@@ -37,7 +37,9 @@ export const eventsService = {
    */
   async getPublicEvents() {
     return Event.find({ status: 'dibuka' })
-      .select('nama jenis deskripsi lokasi tanggalMulai tanggalSelesai kuota terisi tenggatDaftar syaratKurasi')
+      .select(
+        'nama jenis deskripsi lokasi tanggalMulai tanggalSelesai kuota terisi tenggatDaftar syaratKurasi penyelenggara biayaStand namaEo infoBiaya',
+      )
       .sort({ tanggalMulai: 1 });
   },
 
@@ -51,7 +53,21 @@ export const eventsService = {
    * AC-12-01: Buat Event Baru (Staf/Kabid)
    */
   async create(data, userId) {
-    const { nama, jenis, deskripsi, lokasi, tanggalMulai, tanggalSelesai, kuota, tenggatDaftar, syaratKurasi } = data;
+    const {
+      nama,
+      jenis,
+      deskripsi,
+      lokasi,
+      tanggalMulai,
+      tanggalSelesai,
+      kuota,
+      tenggatDaftar,
+      syaratKurasi,
+      penyelenggara = 'dinas',
+      biayaStand,
+      namaEo,
+      infoBiaya,
+    } = data;
 
     const tglMulai = new Date(tanggalMulai);
     const tglSelesai = new Date(tanggalSelesai);
@@ -64,6 +80,13 @@ export const eventsService = {
       throw new AppError('Tenggat pendaftaran tidak boleh melebihi tanggal mulai event', 422);
     }
 
+    const resolvedBiaya = biayaStand || (penyelenggara === 'eo' ? 'berbayar' : 'gratis');
+    const resolvedInfoBiaya =
+      infoBiaya ||
+      (penyelenggara === 'eo'
+        ? 'Berbayar — seleksi tenant & biaya sewa stand dikelola penuh oleh Event Organizer (EO).'
+        : 'Gratis — seluruh fasilitasi stand ditanggung Dinas Koperasi dan UKM Kab. Lebak.');
+
     const event = await Event.create({
       nama,
       jenis,
@@ -75,6 +98,10 @@ export const eventsService = {
       terisi: 0,
       tenggatDaftar: tglTenggat,
       syaratKurasi: Boolean(syaratKurasi),
+      penyelenggara,
+      biayaStand: resolvedBiaya,
+      namaEo: penyelenggara === 'eo' ? namaEo || 'Event Organizer Mitra Pemkab Lebak' : '',
+      infoBiaya: resolvedInfoBiaya,
       status: 'draf',
       createdBy: userId,
     });
