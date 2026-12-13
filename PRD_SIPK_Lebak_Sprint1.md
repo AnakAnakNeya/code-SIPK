@@ -1,10 +1,10 @@
 # Product Requirements Document (PRD)
 ## SIPK-Lebak — Sprint 1: Fondasi, Data UMKM, Produk, dan Kurasi
 
-**Versi:** 1.1 (Diselaraskan dengan Implementasi Terintegrasi Sprint 1–3)  
+**Versi:** 1.2 (Diselaraskan dengan Data Resmi Dinkop UKM Kab. Lebak: Perbup No. 12/2023, Lembaga Penerbit Legalitas Resmi, & Integrasi Sprint 1–3)  
 **Kelompok:** Capstone Design Project, S1 Sistem Informasi, Telkom University  
 **Tim:** Naila Hafidz Bachtiar, Muhammad Fariz Eka Putra, Abdullah Muchtar Rasyid  
-**Studi kasus:** Dinas Koperasi dan UKM Kabupaten Lebak  
+**Studi kasus:** Dinas Koperasi, Usaha Kecil dan Menengah Kabupaten Lebak (`Jalan R.Tg. Hardiwinangun No. 02, Rangkasbitung, Telp./Fax. (0252) 209760`)  
 **Jadwal:** mengikuti jadwal acuan tim (lihat Seksi 15, keputusan K-09)
 
 > Dokumen ini adalah PRD 1 dari 3. PRD Sprint 2 (RFQ dan agregasi kuota) dan PRD Sprint 3 (event, forum, Sintesa, dasbor, manajemen akun) memakai **kontrak bersama di Seksi 4 dokumen ini**. Baca Seksi 4 sebelum menulis kode apa pun.
@@ -1067,3 +1067,7 @@ Sebuah PBI selesai jika:
 - PRD draf v0.2 SIPK-Lebak (FR-01 sampai FR-14)
 - Desain UI SIPK-Lebak (Figma dan screen Stitch)
 - Transkrip wawancara Kepala Bidang UMKM Dinkop UKM Kabupaten Lebak
+- **Dokumen Resmi Dinas Koperasi, Usaha Kecil dan Menengah Kabupaten Lebak**:
+  - Peraturan Bupati Lebak Nomor 12 Tahun 2023 (Pasal 23–24, Struktur & Tugas Pokok Bidang UMKM)
+  - Daftar Lembaga Penerbit Legalitas Resmi: **OSS-RBA / BKPM** (NIB), **Dinas Kesehatan Kabupaten Lebak** (SPP-IRT), **BPJPH** (Sertifikat Halal), **PT Cipta Karya Pangan Pasundan — Laboratorium Teknologi Pangan** (Uji Mutu & Umur Simpan), dan **DJKI Kementerian Hukum** (Sertifikat HKI Merek Dagang)
+  - Persyaratan Kemitraan Produk UMKM Plaza Lebak (domisili Kab. Lebak, produksi sendiri/binaan, info harga & kapasitas, kemasan layak, legalitas sesuai ketentuan, kepatuhan aturan Plaza Lebak)

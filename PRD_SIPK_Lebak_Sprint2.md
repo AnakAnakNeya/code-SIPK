@@ -1,7 +1,7 @@
 # Product Requirements Document (PRD)
 ## SIPK-Lebak — Sprint 2: RFQ, Agregasi Kuota, dan PO Summary
 
-**Versi:** 1.1 (Diselaraskan dengan Implementasi Terintegrasi Sprint 1–3)  
+**Versi:** 1.2 (Diselaraskan dengan Kop Surat Resmi Dinkop UKM Kab. Lebak & Integrasi Sprint 1–3)  
 **Kelompok:** Capstone Design Project, S1 Sistem Informasi, Telkom University  
 **Tim:** Naila Hafidz Bachtiar, Muhammad Fariz Eka Putra, Abdullah Muchtar Rasyid  
 **Jadwal:** mengikuti jadwal acuan tim (lihat PRD Sprint 1, keputusan K-09)
@@ -42,6 +42,7 @@ Beban: Naila 6 SP, Fariz 5 SP, Abdullah 5 SP.
 - Role: `umkm`, `staf`, `kabid`, `mitra`. `authorize('staf')` meloloskan `kabid`.
 - Middleware: `authenticate`, `authorize(...)`, `requireActiveUmkm` (mengisi `req.businessId`).
 - Nomor dokumen lewat `generateCode`: RFQ `RFQ-{tahun}-{seq3}` dan PO `PO-RFQ/{tahun}/{romawiBulan}/{seq3}`.
+- Kop surat resmi pada seluruh PDF terbitan sistem (PO Summary PDF & SK Kurasi PDF): **DINAS KOPERASI, USAHA KECIL DAN MENENGAH KABUPATEN LEBAK**, `Jalan R.Tg. Hardiwinangun No. 02, Rangkasbitung`, `Telp./Fax. (0252) 209760`.
 - Setiap perubahan status penting memanggil `auditLog.write(...)`.
 - Uang berupa bilangan bulat Rupiah; tanggal UTC di database, tampil WIB.
 - Kepemilikan file: tiap PBI hanya mengubah modulnya sendiri (lihat 3.1).

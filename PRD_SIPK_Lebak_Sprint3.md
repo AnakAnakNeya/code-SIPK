@@ -1,7 +1,7 @@
 # Product Requirements Document (PRD)
 ## SIPK-Lebak — Sprint 3: Event, Forum, Sintesa, Dasbor, dan Manajemen Akun
 
-**Versi:** 1.1 (Diselaraskan dengan SOP Resmi SINTESA, Basis Data Makro Dinkop 141.436 UMKM, & Integrasi Sprint 1–3)  
+**Versi:** 1.2 (Diselaraskan dengan Dokumen Resmi Dinkop UKM Kab. Lebak: Skema Event Dinas/EO, Renstra 2025–2029, SOP SINTESA, & Sensus 141.436 UMKM)  
 **Kelompok:** Capstone Design Project, S1 Sistem Informasi, Telkom University  
 **Tim:** Naila Hafidz Bachtiar, Muhammad Fariz Eka Putra, Abdullah Muchtar Rasyid  
 **Jadwal:** mengikuti jadwal acuan tim (lihat PRD Sprint 1, keputusan K-09)
@@ -76,11 +76,11 @@ Seeder Sprint 3 dijalankan setelah seeder Sprint 1 dan 2 (`npm run seed`).
 
 Seluruh angka `terisi` pada `Event` dijamin sinkron 1:1 dengan jumlah dokumen nyata di `EventRegistration`:
 
-| Nama | Jenis | Lokasi | Kuota | Terisi (Nyata) | Syarat kurasi | Status |
-|------|-------|--------|-------|----------------|---------------|--------|
-| Pameran Hari Koperasi (Harkop) Kab. Lebak 2026 | pameran | Alun-Alun Rangkasbitung | 30 | 2 | Ya | `dibuka` |
-| Gelar Produk Hari UMKM Nasional Tingkat Kabupaten | pameran | Plaza Lebak Rangkasbitung | 20 | 1 | Ya | `dibuka` |
-| Pelatihan Kurasi Kemasan dan Sertifikasi Halal | pelatihan | Aula Diskop UKM Kab. Lebak | 35 | 1 | Tidak | `dibuka` |
+| Nama | Jenis | Skema & Biaya Stand | Lokasi | Kuota | Terisi (Nyata) | Syarat kurasi | Status |
+|------|-------|---------------------|--------|-------|----------------|---------------|--------|
+| Pameran Hari Koperasi (Harkop) Kab. Lebak 2026 | pameran | Fasilitasi Dinas (`gratis`) | Alun-Alun Rangkasbitung | 30 | 2 | Ya | `dibuka` |
+| Gelar Produk Hari UMKM Nasional & Bazar Kerja Sama EO | pameran | Pengelolaan EO (`berbayar`) | Plaza Lebak Rangkasbitung | 20 | 1 | Ya | `dibuka` |
+| Pelatihan Kurasi Kemasan, Uji Mutu & Sertifikasi Halal | pelatihan | Fasilitasi Dinas (`gratis`) | Aula Diskop UKM Kab. Lebak | 35 | 1 | Tidak | `dibuka` |
 
 ### 4.2 Seed Sintesa (`seeders/index.js`)
 
@@ -115,7 +115,7 @@ Tidak ada tambahan; manajemen akun diuji dengan seed user Sprint 1 dan 2 (7 samp
 
 | No | Kriteria | Kondisi Terpenuhi |
 |----|----------|------------------|
-| AC-12-01 | Staf membuat event: nama, jenis (pameran atau pelatihan), deskripsi, lokasi, tanggal mulai dan selesai, kuota peserta/stan, tenggat pendaftaran, syarat produk terkurasi (ya atau tidak) | Semua field tervalidasi |
+| AC-12-01 | Staf membuat event: nama, jenis (pameran atau pelatihan), **skema penyelenggaraan** (`dinas` stand gratis vs `eo` stand berbayar, opsional `namaEo` & `infoBiaya`), deskripsi, lokasi, tanggal mulai dan selesai, kuota peserta/stan, tenggat pendaftaran, syarat produk terkurasi (ya atau tidak) | Semua field tervalidasi; sesuai SOP Seleksi Peserta Pameran Dinkop |
 | AC-12-02 | Event dibuat sebagai `draf`; staf menekan "Publikasikan" untuk mengubah menjadi `dibuka` | Hanya event `dibuka` terlihat UMKM |
 | AC-12-03 | Halaman "Event Daerah" untuk UMKM menampilkan kartu event: nama, lokasi, tanggal, kuota terisi/total, tenggat, tombol status | Urut tanggal terdekat |
 | AC-12-04 | Tombol "Daftar Stan" aktif hanya jika: akun `aktif`, event `dibuka`, tenggat belum lewat, kuota belum penuh, dan (jika disyaratkan) UMKM punya produk `terkurasi` | Jika tidak, tombol nonaktif dengan alasan singkat |
@@ -128,7 +128,7 @@ Tidak ada tambahan; manajemen akun diuji dengan seed user Sprint 1 dan 2 (7 samp
 | AC-12-11 | UMKM melihat riwayat partisipasi (event yang diikuti dan statusnya) | Tab "Riwayat" |
 | AC-12-12 | Staf melihat tabel peserta per event (nama usaha, kecamatan, produk, status) dan dapat mengekspor rekap peserta ke Excel | Berkas `.xlsx` terunduh |
 | AC-12-13 | Staf dapat mengubah event (kuota tidak boleh diturunkan di bawah jumlah terisi) dan menutup event secara manual | Validasi kuota |
-| AC-12-14 | Event dapat dilihat publik tanpa login (hanya event `dibuka`, tanpa data peserta) | Satu halaman publik "Jadwal Event" |
+| AC-12-14 | Event dapat dilihat publik tanpa login pada rute `/agenda` (hanya event `dibuka`, tanpa data peserta, menampilkan badge skema Dinas Gratis / EO Berbayar beserta keterangan biaya) | Satu halaman publik "Agenda Pameran" (`/agenda`) |
 
 ### 5.3 Logika
 
@@ -169,6 +169,10 @@ try {
 {
   nama: String (required, 5..150),
   jenis: { type: String, enum: ['pameran','pelatihan'], required: true },
+  penyelenggara: { type: String, enum: ['dinas','eo'], default: 'dinas' },
+  biayaStand: { type: String, enum: ['gratis','berbayar'], default: 'gratis' },
+  namaEo: String,
+  infoBiaya: String,
   deskripsi: String,
   lokasi: String (required),
   tanggalMulai: Date (required), tanggalSelesai: Date (required),
@@ -451,7 +455,7 @@ POST  /sintesa/:id/tolak                    staf, kabid   body: { alasan }
 | AC-15-03 | Kartu "Antrean Hari Ini": jumlah akun menunggu persetujuan, kurasi menunggu verifikasi, kurasi menunggu approval (khusus `kabid`), RFQ menunggu verifikasi, RFQ kuota penuh | Tiap angka berupa tautan ke antreannya |
 | AC-15-04 | Kartu "Agenda Pembinaan": 3 event terdekat dengan kuota terisi | Dari modul event |
 | AC-15-05 | Kartu "Forum Terbaru": 3 thread terbaru dan thread tersemat | Dari modul forum |
-| AC-15-06 | Tombol "Unduh Rekapitulasi & Sensus (.xlsx)" menghasilkan berkas Excel 3 lembar: Rekapitulasi 28 Kecamatan, Antrean Kurasi Aktif, dan Basis Data Makro Sensus Dinkop (141.436 UMKM & 17 KBLI) | Isi konsisten dengan layar |
+| AC-15-06 | Tombol "Unduh Rekapitulasi & Sensus (.xlsx)" menghasilkan berkas Excel 3 lembar: Rekapitulasi 28 Kecamatan, Antrean Kurasi Aktif, dan Basis Data Makro Sensus Dinkop (141.436 UMKM, 17 KBLI, & tabel Capaian Renstra 2025–2029) | Isi konsisten dengan layar |
 | AC-15-07 | Filter periode (30 hari, 90 hari, tahun ini) memengaruhi KPI berbasis waktu | Angka berubah sesuai filter |
 | AC-15-08 | Dasbor UMKM menampilkan kartu: Status Akun & NIB, Produk Terkurasi, Pesanan RFQ Cocok, serta Status Kemasan Sintesa & Pameran | Data hanya milik UMKM itu |
 | AC-15-09 | Dasbor UMKM menampilkan daftar "Status Pengajuan Terakhir" serta pintasan layanan terintegrasi | 5 terbaru |
@@ -459,7 +463,7 @@ POST  /sintesa/:id/tolak                    staf, kabid   body: { alasan }
 | AC-15-11 | `mitra` memiliki Dasbor Kemitraan B2B (`/mitra/dasbor`) yang menampilkan KPI RFQ aktif, jumlah UMKM/kecamatan pemasok tergabung, PO terbit, dan nilai transaksi agregasi | Terhubung ke `GET /dashboard/mitra` |
 | AC-15-12 | Dasbor selesai dimuat dalam 3 detik | Beban database ringan |
 | AC-15-13 | Dasbor responsif: grid 4 kolom turun menjadi 2 dan 1 kolom di layar kecil | Diuji di 360 px |
-| AC-15-14 | Dasbor Analitik Dinas menampilkan **Peta Makro Populasi UMKM Resmi Dinkop & UKM Kab. Lebak (141.436 Unit)**: Kelas Usaha (Mikro 141.286, Kecil 89, Menengah 61), Kesenjangan NIB (428 Ber-NIB vs 141.008 Belum Ber-NIB), Demografi Gender, Metode Pemasaran, dan tabel interaktif **17 Sektor KBLI** | Sektor KBLI C & KBLI I diberi lencana prioritas kurasi SIPK |
+| AC-15-14 | Dasbor Analitik Dinas menampilkan strip **Capaian Kinerja Renstra Bidang UMKM 2025–2029 (Perbup Lebak No. 12 Tahun 2023)** (Nilai Tambah Usaha Mikro **226% / Sangat Baik**, Rasio Kewirausahaan **0,150% / 109,49%** vs target 2029 `0,160%`, Peningkatan Aset/Omset Terfasilitasi **0,18% / 89,14%** vs target 2029 `0,70%`) serta **Peta Makro Populasi UMKM Resmi Dinkop & UKM Kab. Lebak (141.436 Unit)**: Kelas Usaha, Kesenjangan NIB (428 Ber-NIB vs 141.008 Belum Ber-NIB), Demografi Gender, Metode Pemasaran, dan tabel interaktif **17 Sektor KBLI** | Sektor KBLI C & KBLI I diberi lencana prioritas kurasi SIPK; konsisten dengan ekspor Sheet 3 Excel |
 
 ### 8.3 Definisi Metrik (sumber kebenaran tunggal)
 
@@ -613,3 +617,9 @@ Tidak ada skema baru selain penambahan field `instansi` pada `User` (untuk mitra
 - Proposal Capstone, Tabel Product Backlog (FR-09 sampai FR-13)
 - Desain UI SIPK-Lebak (screen Event, Forum, Sintesa, Dasbor, Manajemen Akun)
 - Transkrip wawancara Kepala Bidang UMKM Dinkop UKM Kabupaten Lebak
+- **Dokumen Resmi Dinas Koperasi, Usaha Kecil dan Menengah Kabupaten Lebak**:
+  - Peraturan Bupati Lebak Nomor 12 Tahun 2023 (Pasal 23–24, Bidang UMKM)
+  - Dokumen Renstra 2025–2029 & Evaluasi Kinerja Bidang UMKM Tahun 2025
+  - Dokumen Mekanisme Seleksi Peserta Pameran UMKM (Fasilitasi Dinas Stand Gratis vs Pengelolaan EO Stand Berbayar)
+  - Basis Data Sensus Resmi UMKM Kabupaten Lebak (141.436 Unit, Kelas Usaha & 17 Sektor KBLI)
+  - SOP Layanan Rumah Kemasan SINTESA Kabupaten Lebak
