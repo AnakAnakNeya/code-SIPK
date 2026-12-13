@@ -5,6 +5,42 @@
 
 export const DINKOP_UMKM_CENSUS = {
   sumber: 'Basis Data Resmi Dinas Koperasi dan UKM Kabupaten Lebak',
+  instansi: {
+    namaResmi: 'Dinas Koperasi, Usaha Kecil dan Menengah Kabupaten Lebak',
+    alamat: 'Jalan R.Tg. Hardiwinangun No. 02, Rangkasbitung, Kabupaten Lebak',
+    telepon: '(0252) 209760',
+    dasarHukum: 'Peraturan Bupati Lebak Nomor 12 Tahun 2023 (Pasal 23–24, Bidang UMKM)',
+  },
+  renstra2025_2029: {
+    periode: '2025–2029',
+    nilaiTambahUsahaMikro: {
+      capaian2025Persen: 226,
+      kategori: 'Sangat Baik',
+    },
+    rasioKewirausahaan: {
+      realisasi2024: 0.134,
+      target2025: 0.137,
+      realisasi2025: 0.15,
+      capaian2025Persen: 109.49,
+      targetRenstra2029: 0.16,
+    },
+    peningkatanAsetOmset: {
+      realisasi2024: 0.1,
+      target2025: 0.2,
+      realisasi2025: 0.18,
+      capaian2025Persen: 89.14,
+      targetRenstra2029: 0.7,
+    },
+  },
+  lembagaLegalitas: [
+    { jenis: 'halal', lembaga: 'Badan Penyelenggara Jaminan Produk Halal (BPJPH)' },
+    { jenis: 'spp_irt', lembaga: 'Dinas Kesehatan Kabupaten Lebak' },
+    {
+      jenis: 'uji_umur_simpan',
+      lembaga: 'PT Cipta Karya Pangan Pasundan (Laboratorium Teknologi Pangan)',
+    },
+    { jenis: 'hak_merek', lembaga: 'Direktorat Jenderal Kekayaan Intelektual (DJKI) Kemenkum' },
+  ],
   totalUmkm: 141436,
   izinNib: {
     berNib: 428,

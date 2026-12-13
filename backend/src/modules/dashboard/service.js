@@ -182,7 +182,9 @@ export const dashboardService = {
     const agendaEvent = await Event.find({ status: 'dibuka' })
       .sort({ tanggalMulai: 1 })
       .limit(4)
-      .select('nama jenis lokasi tanggalMulai tanggalSelesai kuota terisi syaratKurasi')
+      .select(
+        'nama jenis lokasi tanggalMulai tanggalSelesai kuota terisi syaratKurasi penyelenggara biayaStand',
+      )
       .lean();
 
     // Forum Thread Terbaru + Pinned (AC-15-05)
@@ -361,6 +363,45 @@ export const dashboardService = {
     sensus.sektorKbli.forEach((s) => {
       ws3.addRow([`KBLI ${s.kode}`, s.nama, s.mikro, s.kecil, s.menengah, s.jumlah]);
     });
+
+    ws3.addRow([]);
+    const hRenstra = ws3.addRow([
+      'Indikator Renstra Bidang UMKM (2025–2029)',
+      'Realisasi 2024',
+      'Target 2025',
+      'Realisasi 2025',
+      'Capaian 2025',
+      'Target 2029',
+    ]);
+    hRenstra.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    hRenstra.eachCell((c) => {
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F2A4F' } };
+    });
+    const r = sensus.renstra2025_2029;
+    ws3.addRow([
+      'Sasaran: Meningkatnya Nilai Tambah Usaha Mikro',
+      '-',
+      '100%',
+      `${r.nilaiTambahUsahaMikro.capaian2025Persen}%`,
+      r.nilaiTambahUsahaMikro.kategori,
+      'Optimal',
+    ]);
+    ws3.addRow([
+      'Rasio Kewirausahaan (Pemberdayaan UMKM)',
+      `${r.rasioKewirausahaan.realisasi2024}%`,
+      `${r.rasioKewirausahaan.target2025}%`,
+      `${r.rasioKewirausahaan.realisasi2025}%`,
+      `${r.rasioKewirausahaan.capaian2025Persen}%`,
+      `${r.rasioKewirausahaan.targetRenstra2029}%`,
+    ]);
+    ws3.addRow([
+      'Peningkatan Aset/Omset Usaha Mikro Terfasilitasi',
+      `${r.peningkatanAsetOmset.realisasi2024}%`,
+      `${r.peningkatanAsetOmset.target2025}%`,
+      `${r.peningkatanAsetOmset.realisasi2025}%`,
+      `${r.peningkatanAsetOmset.capaian2025Persen}%`,
+      `${r.peningkatanAsetOmset.targetRenstra2029}%`,
+    ]);
     ws3.columns = [
       { width: 16 },
       { width: 58 },

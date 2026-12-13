@@ -87,6 +87,8 @@ export function DashboardDinasPage() {
   const sebaranKecamatan = (data?.sebaranKecamatan || []).slice(0, 6);
   const agendaEvent = data?.agendaEvent || [];
   const sensus = data?.sensusDinkop;
+  const renstra = sensus?.renstra2025_2029;
+  const instansi = sensus?.instansi;
   const kbliList = sensus?.sektorKbli || [];
   const displayedKbli = showAllKbli ? kbliList : kbliList.slice(0, 6);
   const maxKbliCount = Math.max(1, ...(kbliList.map((k) => k.jumlah) || [1]));
@@ -273,43 +275,43 @@ export function DashboardDinasPage() {
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-100">
                 <tr>
-                  <th className="px-5 py-3">Kode & Nama Produk</th>
-                  <th className="px-4 py-3">Pelaku Usaha</th>
-                  <th className="px-4 py-3">Kecamatan</th>
-                  <th className="px-4 py-3">Kelengkapan Dokumen</th>
-                  <th className="px-4 py-3">Waktu Pengajuan</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-5 py-3 text-right">Tindakan</th>
+                  <th className="px-3.5 py-3">Kode & Nama Produk</th>
+                  <th className="px-3 py-3">Pelaku Usaha</th>
+                  <th className="px-3 py-3">Kecamatan</th>
+                  <th className="px-3 py-3">Dokumen</th>
+                  <th className="px-3 py-3">Tanggal</th>
+                  <th className="px-3 py-3">Status</th>
+                  <th className="px-3.5 py-3 text-right">Tindakan</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {antreanVerifikasi.map((item) => (
                   <tr key={item._id} className="hover:bg-slate-50/70 transition">
-                    <td className="px-5 py-4">
+                    <td className="px-3.5 py-3.5">
                       <span className="font-mono text-[10px] font-bold text-amber-700 block">
                         {item.kode}
                       </span>
                       <span className="font-bold text-navy-900">{item.produk}</span>
                     </td>
-                    <td className="px-4 py-4 text-slate-700 font-medium">{item.usaha}</td>
-                    <td className="px-4 py-4 text-slate-600">Kec. {item.kecamatan}</td>
+                    <td className="px-3 py-3.5 text-slate-700 font-medium">{item.usaha}</td>
+                    <td className="px-3 py-3.5 text-slate-600 whitespace-nowrap">Kec. {item.kecamatan}</td>
                     <td
-                      className="px-4 py-4 text-slate-500 max-w-xs truncate"
+                      className="px-3 py-3.5 text-slate-500 max-w-[150px] truncate"
                       title={item.dokumen}
                     >
                       {item.dokumen}
                     </td>
-                    <td className="px-4 py-4 text-slate-500 whitespace-nowrap">
+                    <td className="px-3 py-3.5 text-slate-500 whitespace-nowrap">
                       {new Date(item.createdAt).toLocaleDateString('id-ID', {
                         day: 'numeric',
                         month: 'short',
                         year: 'numeric',
                       })}
                     </td>
-                    <td className="px-4 py-4 whitespace-nowrap">
+                    <td className="px-3 py-3.5 whitespace-nowrap">
                       <Badge status={item.status} size="sm" />
                     </td>
-                    <td className="px-5 py-4 text-right whitespace-nowrap">
+                    <td className="px-3.5 py-3.5 text-right whitespace-nowrap">
                       <Link
                         to={`/dinas/kurasi?open=${item._id}`}
                         className="inline-block px-3 py-1.5 bg-navy-900 hover:bg-[#1E3A8A] text-white text-[11px] font-semibold rounded-md transition"
@@ -348,6 +350,86 @@ export function DashboardDinasPage() {
           </div>
 
           <div className="p-5 space-y-6">
+            {/* Strip Capaian Kinerja Renstra Bidang UMKM 2025–2029 (Perbup Lebak No. 12 Tahun 2023) */}
+            {renstra && (
+              <div className="rounded-xl border border-navy-900/15 bg-gradient-to-br from-navy-900 to-[#1E3A8A] text-white p-4 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/15 pb-2.5">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                      Capaian Kinerja Renstra Bidang UMKM {renstra.periode}
+                    </span>
+                    <h4 className="text-sm font-extrabold text-white">
+                      Evaluasi Sasaran Strategis Tahun 2025 &amp; Target Renstra 2029
+                    </h4>
+                  </div>
+                  {instansi?.dasarHukum && (
+                    <span className="text-[10px] font-medium text-slate-200 bg-white/10 px-2.5 py-1 rounded-full self-start sm:self-auto">
+                      {instansi.dasarHukum}
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div className="rounded-lg bg-white/10 border border-white/15 p-3.5 space-y-1">
+                    <p className="text-[11px] font-semibold text-slate-200">
+                      Nilai Tambah Usaha Mikro (2025)
+                    </p>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-2xl font-black text-amber-300">
+                        {renstra.nilaiTambahUsahaMikro.capaian2025Persen}%
+                      </span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-200 border border-emerald-400/30">
+                        {renstra.nilaiTambahUsahaMikro.kategori}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-300">
+                      Indikator sasaran meningkatnya nilai tambah usaha mikro binaan.
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg bg-white/10 border border-white/15 p-3.5 space-y-1">
+                    <p className="text-[11px] font-semibold text-slate-200">
+                      Rasio Kewirausahaan (Pemberdayaan)
+                    </p>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-2xl font-black text-white">
+                        {renstra.rasioKewirausahaan.realisasi2025.toFixed(3).replace('.', ',')}%
+                      </span>
+                      <span className="text-[10px] font-bold text-emerald-300">
+                        Capaian {renstra.rasioKewirausahaan.capaian2025Persen.toFixed(2).replace('.', ',')}%
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-300">
+                      Target 2025: {renstra.rasioKewirausahaan.target2025.toFixed(3).replace('.', ',')}% &bull; Target Renstra 2029:{' '}
+                      <strong className="text-amber-300">
+                        {renstra.rasioKewirausahaan.targetRenstra2029.toFixed(3).replace('.', ',')}%
+                      </strong>
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg bg-white/10 border border-white/15 p-3.5 space-y-1">
+                    <p className="text-[11px] font-semibold text-slate-200">
+                      Peningkatan Aset/Omset Terfasilitasi
+                    </p>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-2xl font-black text-white">
+                        {renstra.peningkatanAsetOmset.realisasi2025.toFixed(2).replace('.', ',')}%
+                      </span>
+                      <span className="text-[10px] font-bold text-amber-300">
+                        Capaian {renstra.peningkatanAsetOmset.capaian2025Persen.toFixed(2).replace('.', ',')}%
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-300">
+                      Target 2025: {renstra.peningkatanAsetOmset.target2025.toFixed(2).replace('.', ',')}% &bull; Target Renstra 2029:{' '}
+                      <strong className="text-amber-300">
+                        {renstra.peningkatanAsetOmset.targetRenstra2029.toFixed(2).replace('.', ',')}%
+                      </strong>
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* 4 Kartu Ringkasan Makro Resmi */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {/* 1. Kelas Usaha */}
@@ -641,6 +723,15 @@ export function DashboardDinasPage() {
                       <p className="text-[11px] text-slate-500 mt-1 truncate">
                         {ev.lokasi} &bull; {ev.terisi}/{ev.kuota} Stan
                       </p>
+                      <span
+                        className={`inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                          ev.penyelenggara === 'eo'
+                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        }`}
+                      >
+                        {ev.penyelenggara === 'eo' ? 'EO • Berbayar' : 'Fasilitasi Dinas • Gratis'}
+                      </span>
                     </div>
                   </Link>
                 );
