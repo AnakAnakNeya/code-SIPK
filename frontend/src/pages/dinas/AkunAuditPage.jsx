@@ -351,12 +351,11 @@ export function AkunAuditPage() {
                   <table className="w-full text-left text-xs text-slate-600">
                     <thead className="bg-slate-50 text-slate-700 uppercase font-semibold border-b border-slate-200">
                       <tr>
-                        <th className="px-5 py-3">Nama & Email</th>
-                        <th className="px-4 py-3">Kontak & Instansi</th>
-                        <th className="px-4 py-3">Peran (Role)</th>
-                        <th className="px-4 py-3">Status Akun</th>
-                        <th className="px-4 py-3">ID Kemitraan</th>
-                        <th className="px-5 py-3 text-right">Aksi Kabid</th>
+                        <th className="px-3.5 py-3">Nama & Email</th>
+                        <th className="px-3 py-3">Kontak & Instansi</th>
+                        <th className="px-3 py-3">Peran</th>
+                        <th className="px-3 py-3">Status</th>
+                        <th className="px-3.5 py-3 text-right">Aksi</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -365,22 +364,31 @@ export function AkunAuditPage() {
 
                         return (
                           <tr key={u._id} className="hover:bg-slate-50/50">
-                            <td className="px-5 py-4">
+                            <td className="px-3.5 py-3">
                               <p className="font-bold text-navy-900">{u.nama}</p>
-                              <p className="text-[11px] text-slate-400">{u.email}</p>
+                              <p className="text-[11px] text-slate-400 truncate max-w-[190px]" title={u.email}>
+                                {u.email}
+                              </p>
                               {u.mustChangePassword && (
                                 <span className="inline-block mt-1 text-[10px] text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded font-semibold">
                                   Wajib Ganti Sandi
                                 </span>
                               )}
                             </td>
-                            <td className="px-4 py-4">
-                              <p className="font-medium text-slate-700">{u.noHp || '-'}</p>
-                              <p className="text-[11px] text-slate-400">{u.instansi || '-'}</p>
+                            <td className="px-3 py-3">
+                              <p className="font-medium text-slate-700 whitespace-nowrap">{u.noHp || '-'}</p>
+                              <p className="text-[11px] text-slate-400 truncate max-w-[170px]" title={u.instansi || ''}>
+                                {u.instansi || '-'}
+                              </p>
+                              {u.mitraId && (
+                                <span className="inline-block mt-0.5 font-mono text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
+                                  {u.mitraId}
+                                </span>
+                              )}
                             </td>
-                            <td className="px-4 py-4 whitespace-nowrap">
+                            <td className="px-3 py-3 whitespace-nowrap">
                               <span
-                                className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                                   u.role === 'kabid'
                                     ? 'bg-purple-50 text-purple-700 border border-purple-200'
                                     : u.role === 'staf'
@@ -393,14 +401,11 @@ export function AkunAuditPage() {
                                 {u.role?.toUpperCase()}
                               </span>
                             </td>
-                            <td className="px-4 py-4 whitespace-nowrap">
+                            <td className="px-3 py-3 whitespace-nowrap">
                               <Badge status={u.status} />
                             </td>
-                            <td className="px-4 py-4 font-mono text-[11px] font-bold text-slate-700">
-                              {u.mitraId || '-'}
-                            </td>
-                            <td className="px-5 py-4 text-right">
-                              <div className="flex items-center justify-end gap-1.5">
+                            <td className="px-3.5 py-3 text-right whitespace-nowrap">
+                              <div className="flex items-center justify-end gap-1">
                                 <Button
                                   variant="outline"
                                   size="sm"
@@ -422,7 +427,7 @@ export function AkunAuditPage() {
                                       setTargetNewRole(u.role === 'staf' ? 'mitra' : 'staf');
                                     }}
                                   >
-                                    Ubah Peran
+                                    Peran
                                   </Button>
                                 )}
 
@@ -440,7 +445,7 @@ export function AkunAuditPage() {
                                       setTargetNewStatus(u.status === 'aktif' ? 'nonaktif' : 'aktif');
                                     }}
                                   >
-                                    {u.status === 'aktif' ? 'Nonaktifkan' : 'Aktifkan'}
+                                    {u.status === 'aktif' ? 'Nonaktif' : 'Aktifkan'}
                                   </Button>
                                 )}
                               </div>

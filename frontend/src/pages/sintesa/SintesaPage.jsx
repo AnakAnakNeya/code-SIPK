@@ -116,24 +116,31 @@ export function SintesaPage() {
   const [actionSubmitting, setActionSubmitting] = useState(false);
 
   useEffect(() => {
-    fetchQuota();
-    if (isUmkm) {
-      fetchEligibility();
-      fetchMyRequests();
-    } else {
-      fetchDinasRequests();
-    }
+    let active = true;
+    const loadAll = async () => {
+      setLoading(true);
+      try {
+        if (isUmkm) {
+          await Promise.all([fetchQuota(), fetchEligibility(), fetchMyRequests()]);
+        } else {
+          await Promise.all([fetchQuota(), fetchDinasRequests()]);
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    loadAll();
+    return () => {
+      active = false;
+    };
   }, [isUmkm, statusFilter]);
 
   const fetchQuota = async () => {
     try {
-      setLoading(true);
       const res = await api.get('/sintesa/kuota');
       if (res.data) setQuota(res.data);
     } catch (err) {
       console.warn('Gagal memuat kuota Sintesa:', err);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -157,15 +164,12 @@ export function SintesaPage() {
 
   const fetchDinasRequests = async () => {
     try {
-      setLoading(true);
       const params = {};
       if (statusFilter) params.status = statusFilter;
       const res = await api.get('/sintesa', { params });
       setDinasRequests(res.data?.items || res.data || []);
     } catch (err) {
       setErrorMsg(err.message || 'Gagal memuat antrean Sintesa');
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -497,7 +501,11 @@ export function SintesaPage() {
               Pelacakan Pesanan & Fasilitasi Kemasan Saya
             </h3>
 
-            {myRequests.length === 0 ? (
+            {loading ? (
+              <Card className="p-8 text-center text-slate-400 text-xs">
+                Memuat data pengajuan Rumah Kemasan SINTESA...
+              </Card>
+            ) : myRequests.length === 0 ? (
               <Card className="p-8 text-center text-slate-400 text-xs">
                 Anda belum mengajukan fasilitasi desain & cetak kemasan Rumah Kemasan SINTESA pada
                 periode ini.
