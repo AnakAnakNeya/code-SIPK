@@ -6,9 +6,21 @@ let mongodInstance = null;
 export async function connectDB(uri = env.MONGODB_URI) {
   mongoose.set('strictQuery', true);
   try {
-    // Coba koneksi ke MongoDB (dengan timeout 2.5 detik)
-    await mongoose.connect(uri, { serverSelectionTimeoutMS: 2500 });
-    console.log(`[SIPK] Terhubung ke MongoDB: ${uri}`);
+    // Coba koneksi ke MongoDB (timeout lebih longgar di production/Atlas)
+    await mongoose.connect(uri, {
+      serverSelectionTimeoutMS: env.isProduction ? 15000 : 2500,
+    });
+    console.log(`[SIPK] Terhubung ke MongoDB`);
+
+    if (env.AUTO_SEED_IF_EMPTY) {
+      const { default: User } = await import('../models/User.js');
+      const userCount = await User.countDocuments();
+      if (userCount === 0) {
+        console.log('[SIPK] Database kosong, menjalankan seeder demo otomatis...');
+        const { runSeeders } = await import('../seeders/index.js');
+        await runSeeders();
+      }
+    }
     return mongoose.connection;
   } catch (err) {
     if (env.isDevelopment) {

@@ -2,6 +2,7 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
+import fs from 'node:fs';
 import path from 'node:path';
 import { env } from './config/env.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
@@ -27,8 +28,16 @@ export function createApp() {
   const app = express();
 
   app.set('trust proxy', 1);
-  app.use(helmet());
-  app.use(cors({ origin: env.CLIENT_URL, credentials: true }));
+  app.use(helmet({ contentSecurityPolicy: false }));
+  const allowedOrigins = env.CLIENT_URL
+    ? env.CLIENT_URL.split(',').map((o) => o.trim()).filter(Boolean)
+    : [];
+  app.use(
+    cors({
+      origin: allowedOrigins.length > 0 ? allowedOrigins : true,
+      credentials: true,
+    }),
+  );
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
   // Catatan: folder uploads/private TIDAK diserve statis (hanya lewat endpoint ber-otorisasi).
@@ -69,6 +78,20 @@ export function createApp() {
   api.use('/', accountRoutes);
 
   app.use('/api/v1', api);
+
+  // Sajikan build React SPA (frontend/dist) saat berjalan satu-layanan di production/staging
+  const frontendDistDir = path.resolve('../frontend/dist');
+  const frontendIndexHtml = path.join(frontendDistDir, 'index.html');
+  if (env.SERVE_FRONTEND && fs.existsSync(frontendIndexHtml)) {
+    app.use(express.static(frontendDistDir, { index: false, maxAge: '1d' }));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
+        return next();
+      }
+      return res.sendFile(frontendIndexHtml);
+    });
+  }
+
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;
