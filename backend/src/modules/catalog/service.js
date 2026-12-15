@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import { Product } from '../../models/Product.js';
 import { LegalDocument } from '../../models/LegalDocument.js';
 import { UPLOADS_ROOT } from '../../middleware/upload.js';
+import { renderProductPlaceholderPng } from '../../utils/seedAssets.js';
 import { AppError } from '../../utils/AppError.js';
 
 const DOC_LABELS = {
@@ -161,17 +162,24 @@ export async function getContact(id) {
 /**
  * Konversi foto produk (.webp/.jpg/.png) ke PNG buffer untuk disematkan ke PDFKit
  */
-async function loadProductThumbPng(fotos = []) {
+async function loadProductThumbPng(item) {
+  const fotos = item?.fotos || [];
   const first = fotos[0];
-  const rel = first?.thumbUrl || first?.url;
-  if (!rel || !rel.startsWith('/uploads/')) return null;
-
-  const subPath = rel.replace(/^\/uploads\//, '');
-  const absPath = path.join(UPLOADS_ROOT, 'public', subPath);
-  if (!fs.existsSync(absPath)) return null;
+  const rel = first?.thumbUrl || first?.url || first?.thumb || first?.path;
+  if (rel && rel.startsWith('/uploads/')) {
+    const subPath = rel.replace(/^\/uploads\//, '');
+    const absPath = path.join(UPLOADS_ROOT, 'public', subPath);
+    if (fs.existsSync(absPath)) {
+      try {
+        return await sharp(absPath).resize(220, 220, { fit: 'cover' }).png().toBuffer();
+      } catch {
+        // lanjut fallback placeholder
+      }
+    }
+  }
 
   try {
-    return await sharp(absPath).resize(220, 220, { fit: 'cover' }).png().toBuffer();
+    return await renderProductPlaceholderPng(item);
   } catch {
     return null;
   }
@@ -182,7 +190,7 @@ async function loadProductThumbPng(fotos = []) {
  */
 export async function exportCatalogPdf(query = {}) {
   const { items } = await listProducts({ ...query, page: 1, limit: 100 });
-  const thumbs = await Promise.all(items.map((it) => loadProductThumbPng(it.fotos)));
+  const thumbs = await Promise.all(items.map((it) => loadProductThumbPng(it)));
 
   const gradeACount = items.filter((i) => (i.gradeKurasi || 'A') === 'A').length;
   const gradeBCount = items.length - gradeACount;

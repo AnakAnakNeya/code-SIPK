@@ -7,6 +7,8 @@ import path from 'node:path';
 import { env } from './config/env.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { UPLOADS_ROOT } from './middleware/upload.js';
+import { Product } from './models/Product.js';
+import { renderProductPlaceholderWebp } from './utils/seedAssets.js';
 import authRoutes from './modules/auth/routes.js';
 import umkmRoutes from './modules/umkm/routes.js';
 import directoryRoutes from './modules/umkm/directoryRoutes.js';
@@ -54,6 +56,28 @@ export function createApp() {
     },
     express.static(path.join(UPLOADS_ROOT, 'public'), { index: false, dotfiles: 'deny', maxAge: '7d' }),
   );
+
+  // Fallback otomatis untuk foto produk saat berjalan di lingkungan serverless (Vercel /tmp ephemeral)
+  app.get('/uploads/products/:productId/:filename', async (req, res, next) => {
+    try {
+      const { productId, filename } = req.params;
+      if (!/^[a-f0-9]{24}$/i.test(productId) || !/^[a-z0-9_.-]+\.webp$/i.test(filename)) {
+        return next();
+      }
+      const product = await Product.findById(productId).select('nama subKomoditas kategori').lean();
+      if (!product) return next();
+      const isThumb = filename.includes('_thumb');
+      const buf = await renderProductPlaceholderWebp(product, isThumb);
+      res.set({
+        'Content-Type': 'image/webp',
+        'Cross-Origin-Resource-Policy': 'cross-origin',
+        'Cache-Control': 'public, max-age=31536000, immutable',
+      });
+      return res.send(buf);
+    } catch (err) {
+      return next(err);
+    }
+  });
 
   const api = express.Router();
   api.get('/health', (req, res) =>
