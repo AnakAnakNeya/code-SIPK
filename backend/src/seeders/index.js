@@ -20,6 +20,7 @@ import ForumPost from '../models/ForumPost.js';
 import AuditLog from '../models/AuditLog.js';
 import poService from '../modules/po/service.js';
 import { checksAwal, butirTidakBerlaku } from '../modules/kurasi/rules.js';
+import { UPLOADS_ROOT } from '../middleware/upload.js';
 import { saveProductPhoto, removeProductPhotoDir } from '../utils/files.js';
 import { seedUsers } from './userSeeder.js';
 import { seedBusinesses } from './businessSeeder.js';
@@ -104,7 +105,7 @@ export async function runSeeders() {
 
   // 2. Dokumen Legalitas (PBI-02) - lengkap dengan berkas PDF asli
   await LegalDocument.deleteMany({});
-  const seedPdfDir = path.resolve(process.cwd(), 'uploads/private/seed');
+  const seedPdfDir = path.join(UPLOADS_ROOT, 'private/seed');
   const samplePdfPath = path.join(seedPdfDir, 'salinan-izin-resmi-lebak.pdf');
   await ensureSeedSamplePdf(
     samplePdfPath,

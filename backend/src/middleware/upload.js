@@ -4,8 +4,9 @@ import crypto from 'node:crypto';
 import multer from 'multer';
 import { AppError } from '../utils/AppError.js';
 
-const DOCS_DIR = path.resolve('uploads/private/docs');
-export const PRODUCTS_DIR = path.resolve('uploads/public/products');
+export const UPLOADS_ROOT = process.env.VERCEL ? '/tmp/sipk-uploads' : path.resolve('uploads');
+const DOCS_DIR = path.join(UPLOADS_ROOT, 'private/docs');
+export const PRODUCTS_DIR = path.join(UPLOADS_ROOT, 'public/products');
 
 // Pastikan direktori dasar ada
 fs.mkdirSync(DOCS_DIR, { recursive: true });

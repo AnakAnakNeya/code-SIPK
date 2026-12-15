@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { env } from './config/env.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { UPLOADS_ROOT } from './middleware/upload.js';
 import authRoutes from './modules/auth/routes.js';
 import umkmRoutes from './modules/umkm/routes.js';
 import directoryRoutes from './modules/umkm/directoryRoutes.js';
@@ -51,7 +52,7 @@ export function createApp() {
       res.set('Cross-Origin-Resource-Policy', 'cross-origin');
       next();
     },
-    express.static(path.resolve('uploads/public'), { index: false, dotfiles: 'deny', maxAge: '7d' }),
+    express.static(path.join(UPLOADS_ROOT, 'public'), { index: false, dotfiles: 'deny', maxAge: '7d' }),
   );
 
   const api = express.Router();

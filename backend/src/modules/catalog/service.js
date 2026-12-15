@@ -4,6 +4,7 @@ import PDFDocument from 'pdfkit';
 import sharp from 'sharp';
 import { Product } from '../../models/Product.js';
 import { LegalDocument } from '../../models/LegalDocument.js';
+import { UPLOADS_ROOT } from '../../middleware/upload.js';
 import { AppError } from '../../utils/AppError.js';
 
 const DOC_LABELS = {
@@ -166,7 +167,7 @@ async function loadProductThumbPng(fotos = []) {
   if (!rel || !rel.startsWith('/uploads/')) return null;
 
   const subPath = rel.replace(/^\/uploads\//, '');
-  const absPath = path.resolve('uploads/public', subPath);
+  const absPath = path.join(UPLOADS_ROOT, 'public', subPath);
   if (!fs.existsSync(absPath)) return null;
 
   try {
