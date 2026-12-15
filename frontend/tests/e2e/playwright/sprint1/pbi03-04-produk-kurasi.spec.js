@@ -35,9 +35,9 @@ test.describe('PBI-03 & PBI-04 - Kelola Produk UMKM dan Verifikasi Kurasi 4 Taha
     await page.goto('/dinas/kurasi');
     await expect(page.getByRole('heading', { name: /Persetujuan Kurasi/i })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Dalam Pemeriksaan' }).click();
-    const inspectBtn = page.getByRole('button', { name: /Periksa|Lanjutkan|Tinjau/i }).first();
-    await inspectBtn.click();
+    const panganRow = page.locator('tbody tr', { hasText: /olahan pangan/i }).first();
+    await expect(panganRow).toBeVisible();
+    await panganRow.getByRole('button').first().click();
 
     await page.getByRole('button', { name: '2. Berkas Izin' }).click();
     await expect(page.getByText(/Tahap 2/i).first()).toBeVisible();
