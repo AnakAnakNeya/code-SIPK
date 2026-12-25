@@ -72,10 +72,11 @@ describe('PBI-03 Kelola Produk', () => {
       status: 'aktif',
     });
     business = await BusinessProfile.create({
-      userId: user._id,
-      namaUsaha: 'Berkah Pangan',
-      nib: '9120300451899',
-      kecamatan: 'Sobang',
+  userId: user._id,
+  namaUsaha: 'Berkah Pangan',
+  nib: '9120300451899',
+  kbli: 'C',
+  kecamatan: 'Sobang',
       alamat: 'Desa Sobang RT 01/RW 03',
       waUsaha: '081377112233',
       kategoriUtama: 'olahan_pangan',

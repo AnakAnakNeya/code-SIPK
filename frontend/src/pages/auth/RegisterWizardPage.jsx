@@ -1,25 +1,57 @@
-// ============================================================================
-// [PBI-01] Formulir Wizard Registrasi Mandiri UMKM 3 Langkah (FR-01)
-// PIC: Naila
-// Kriteria:
-// - AC-01-01: Wizard 3 langkah, indikator progres, form state tidak hilang saat Kembali
-// - AC-01-02: Langkah 1 (Data Pemilik: nama KTP, email, noHp, sandi, konfirmasi)
-// - AC-01-03: Langkah 2 (Data Usaha: nama usaha, 28 kecamatan, alamat, WA usaha, 13 digit NIB)
-// - AC-01-04: Langkah 3 (Komoditas & Legalitas: kategori utama, sub-komoditas, pernyataan kebenaran)
-// - AC-01-06: Akun dibuat status menunggu_persetujuan, auto-login, banner aktif
-// ============================================================================
 
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Check, ArrowLeft, ArrowRight, ShieldCheck, Plus, X } from 'lucide-react';
+import {
+  Check,
+  ArrowLeft,
+  ArrowRight,
+  ShieldCheck,
+  Plus,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { AuthLayout } from '../../layouts/AuthLayout.jsx';
-import { Input, Select, PhoneInput, DigitInput, PasswordInput } from '../../components/ui/Input.jsx';
+import {
+  Input,
+  Select,
+  PhoneInput,
+  DigitInput,
+  PasswordInput,
+} from '../../components/ui/Input.jsx';
 import { PasswordChecklist } from '../../components/ui/PasswordChecklist.jsx';
-import { nameError, emailError, phoneError, nibError, passwordError, normalizePhone } from '../../utils/validators.js';
+import {
+  nameError,
+  emailError,
+  phoneError,
+  nibError,
+  passwordError,
+  normalizePhone,
+} from '../../utils/validators.js';
 import { Button } from '../../components/ui/Button.jsx';
 import { Alert } from '../../components/ui/Alert.jsx';
 import { KECAMATAN } from '../../constants/kecamatan.js';
+
+// Sektor KBLI berdasarkan referensi data Dinkop UKM Kabupaten Lebak.
+// Kode yang digunakan merupakan kode sektor, bukan kode KBLI lima digit.
+const SEKTOR_KBLI = [
+  { kode: 'G', nama: 'Perdagangan Besar dan Eceran; Reparasi Mobil dan Sepeda Motor' },
+  { kode: 'I', nama: 'Penyediaan Akomodasi dan Penyediaan Makan Minum (Kuliner)' },
+  { kode: 'C', nama: 'Industri Pengolahan (Pangan Olahan, Gula Aren, Kriya dan Tenun Baduy)' },
+  { kode: 'S', nama: 'Kegiatan Jasa Lainnya' },
+  { kode: 'H', nama: 'Pengangkutan dan Pergudangan' },
+  { kode: 'J', nama: 'Informasi dan Komunikasi' },
+  { kode: 'B', nama: 'Pertambangan dan Penggalian' },
+  { kode: 'F', nama: 'Konstruksi' },
+  { kode: 'E', nama: 'Pengelolaan Air, Air Limbah dan Daur Ulang Sampah' },
+  { kode: 'D', nama: 'Pengadaan Listrik, Gas, Uap/Air Panas dan Udara Dingin' },
+  { kode: 'P', nama: 'Pendidikan' },
+  { kode: 'Q', nama: 'Aktivitas Kesehatan Manusia dan Aktivitas Sosial' },
+  { kode: 'N', nama: 'Aktivitas Penyewaan, Ketenagakerjaan dan Agen Perjalanan' },
+  { kode: 'R', nama: 'Kesenian, Hiburan dan Rekreasi' },
+  { kode: 'M', nama: 'Aktivitas Profesional, Ilmiah dan Teknis' },
+  { kode: 'K', nama: 'Aktivitas Keuangan dan Asuransi' },
+  { kode: 'L', nama: 'Real Estat' },
+];
 
 export function RegisterWizardPage() {
   const { register } = useAuth();
@@ -30,24 +62,19 @@ export function RegisterWizardPage() {
   const [error, setError] = useState(null);
   const [subKomoditasInput, setSubKomoditasInput] = useState('');
 
-  // Form State disimpan di level komponen induk agar tidak hilang saat menekan 'Kembali' (AC-01-01)
   const [formData, setFormData] = useState({
-    // Langkah 1: Pemilik
     nama: '',
     email: '',
     noHp: '',
     password: '',
     confirmPassword: '',
-
-    // Langkah 2: Usaha
     namaUsaha: '',
     kecamatan: 'Rangkasbitung',
+    kbli: '',
     tahunMulai: new Date().getFullYear(),
     alamat: '',
     waUsaha: '',
     nib: '',
-
-    // Langkah 3: Komoditas
     kategoriUtama: 'olahan_pangan',
     subKomoditas: ['Gula Aren Semut'],
     pernyataanBenar: false,
@@ -55,6 +82,7 @@ export function RegisterWizardPage() {
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
+
     setFormData((prev) => ({
       ...prev,
       [name]: type === 'checkbox' ? checked : value,
@@ -63,13 +91,16 @@ export function RegisterWizardPage() {
 
   const addSubKomoditas = () => {
     const item = subKomoditasInput.trim();
+
     if (!item) return;
     if (formData.subKomoditas.includes(item)) return;
     if (formData.subKomoditas.length >= 5) return;
+
     setFormData((prev) => ({
       ...prev,
       subKomoditas: [...prev.subKomoditas, item],
     }));
+
     setSubKomoditasInput('');
   };
 
@@ -80,29 +111,49 @@ export function RegisterWizardPage() {
     }));
   };
 
-  // Validasi Langkah 1
   const validateStep1 = () => {
     return (
       nameError(formData.nama, 'Nama pemilik') ||
       emailError(formData.email) ||
       phoneError(formData.noHp, 'Nomor HP pemilik') ||
       passwordError(formData.password) ||
-      (formData.password !== formData.confirmPassword ? 'Konfirmasi kata sandi tidak cocok' : null)
+      (formData.password !== formData.confirmPassword
+        ? 'Konfirmasi kata sandi tidak cocok'
+        : null)
     );
   };
 
-  // Validasi Langkah 2
   const validateStep2 = () => {
-    if (!formData.namaUsaha || formData.namaUsaha.length < 3) return 'Nama usaha minimal 3 karakter';
-    if (!formData.kecamatan) return 'Pilih kecamatan sentra usaha';
-    if (!formData.tahunMulai || formData.tahunMulai < 1950 || formData.tahunMulai > new Date().getFullYear()) {
+    if (!formData.namaUsaha || formData.namaUsaha.trim().length < 3) {
+      return 'Nama usaha minimal 3 karakter';
+    }
+
+    if (!formData.kecamatan) {
+      return 'Pilih kecamatan sentra usaha';
+    }
+
+    if (!formData.kbli) {
+      return 'Pilih sektor KBLI usaha';
+    }
+
+    if (
+      !formData.tahunMulai ||
+      Number(formData.tahunMulai) < 1950 ||
+      Number(formData.tahunMulai) > new Date().getFullYear()
+    ) {
       return `Tahun mulai usaha harus antara 1950 dan ${new Date().getFullYear()}`;
     }
-    if (!formData.alamat || formData.alamat.length < 10) return 'Alamat sentra usaha minimal 10 karakter';
-    return phoneError(formData.waUsaha, 'Nomor WhatsApp usaha') || nibError(formData.nib);
+
+    if (!formData.alamat || formData.alamat.trim().length < 10) {
+      return 'Alamat sentra usaha minimal 10 karakter';
+    }
+
+    return (
+      phoneError(formData.waUsaha, 'Nomor WhatsApp usaha') ||
+      nibError(formData.nib)
+    );
   };
 
-  // Validasi Langkah 3 & Submit
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
@@ -111,6 +162,7 @@ export function RegisterWizardPage() {
       setError('Masukkan minimal 1 produk/sub-komoditas unggulan');
       return;
     }
+
     if (!formData.pernyataanBenar) {
       setError('Anda wajib mencentang pernyataan kebenaran data');
       return;
@@ -126,10 +178,13 @@ export function RegisterWizardPage() {
         password: formData.password,
         namaUsaha: formData.namaUsaha.trim(),
         kecamatan: formData.kecamatan,
+        kbli: formData.kbli,
         tahunMulai: Number(formData.tahunMulai),
         alamat: formData.alamat.trim(),
         waUsaha: normalizePhone(formData.waUsaha),
-        nib: formData.nib.trim(),
+        ...(formData.nib.trim()
+          ? { nib: formData.nib.trim() }
+          : {}),
         kategoriUtama: formData.kategoriUtama,
         subKomoditas: formData.subKomoditas,
         pernyataanBenar: true,
@@ -138,7 +193,9 @@ export function RegisterWizardPage() {
       await register(payload);
       navigate('/umkm/dasbor');
     } catch (err) {
-      setError(err.message || 'Pendaftaran gagal. Periksa kembali isian Anda.');
+      setError(
+        err.message || 'Pendaftaran gagal. Periksa kembali isian Anda.',
+      );
     } finally {
       setLoading(false);
     }
@@ -146,13 +203,16 @@ export function RegisterWizardPage() {
 
   const handleNext = () => {
     setError(null);
+
     if (step === 1) {
       const err = validateStep1();
       if (err) return setError(err);
+
       setStep(2);
     } else if (step === 2) {
       const err = validateStep2();
       if (err) return setError(err);
+
       setStep(3);
     }
   };
@@ -160,19 +220,30 @@ export function RegisterWizardPage() {
   return (
     <AuthLayout
       title="Pendaftaran Akun Pelaku UMKM"
-      subtitle="Daftarkan usaha Anda secara mandiri untuk kurasi resmi Pemkab Lebak."
+      subtitle="Daftarkan usaha Anda secara mandiri untuk pendataan resmi UMKM Kabupaten Lebak."
     >
-      {/* Indikator Wizard 3 Langkah (AC-01-01) */}
       <div className="mb-8">
-        <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-2">
-          <span className={step >= 1 ? 'text-navy-900 font-extrabold' : ''}>1. Data Pemilik</span>
-          <span className={step >= 2 ? 'text-navy-900 font-extrabold' : ''}>2. Profil Usaha</span>
-          <span className={step >= 3 ? 'text-navy-900 font-extrabold' : ''}>3. Komoditas & Izin</span>
+        <div className="mb-2 flex items-center justify-between text-xs font-bold text-slate-500">
+          <span className={step >= 1 ? 'font-extrabold text-navy-900' : ''}>
+            1. Data Pemilik
+          </span>
+          <span className={step >= 2 ? 'font-extrabold text-navy-900' : ''}>
+            2. Profil Usaha
+          </span>
+          <span className={step >= 3 ? 'font-extrabold text-navy-900' : ''}>
+            3. Komoditas & Izin
+          </span>
         </div>
+
         <div className="grid grid-cols-3 gap-2">
-          <div className={`h-2 rounded-full transition-all ${step >= 1 ? 'bg-navy-900' : 'bg-slate-200'}`} />
-          <div className={`h-2 rounded-full transition-all ${step >= 2 ? 'bg-navy-900' : 'bg-slate-200'}`} />
-          <div className={`h-2 rounded-full transition-all ${step >= 3 ? 'bg-navy-900' : 'bg-slate-200'}`} />
+          {[1, 2, 3].map((number) => (
+            <div
+              key={number}
+              className={`h-2 rounded-full transition-all ${
+                step >= number ? 'bg-navy-900' : 'bg-slate-200'
+              }`}
+            />
+          ))}
         </div>
       </div>
 
@@ -182,7 +253,6 @@ export function RegisterWizardPage() {
         </Alert>
       )}
 
-      {/* LANGKAH 1: DATA PEMILIK */}
       {step === 1 && (
         <div className="space-y-4">
           <Input
@@ -193,6 +263,7 @@ export function RegisterWizardPage() {
             value={formData.nama}
             onChange={handleChange}
           />
+
           <Input
             label="Alamat Email Aktif"
             name="email"
@@ -202,17 +273,23 @@ export function RegisterWizardPage() {
             value={formData.email}
             onChange={handleChange}
           />
+
           <PhoneInput
             label="Nomor HP Pemilik (Aktif WhatsApp)"
             name="noHp"
             required
             placeholder="081234567890"
-            helperText="Hanya angka, diawali 08, 10-13 digit. Digunakan untuk notifikasi dan pemulihan akun"
-            error={formData.noHp ? phoneError(formData.noHp, 'Nomor HP') : null}
+            helperText="Hanya angka, diawali 08, 10-13 digit. Digunakan untuk notifikasi dan pemulihan akun."
+            error={
+              formData.noHp
+                ? phoneError(formData.noHp, 'Nomor HP')
+                : null
+            }
             value={formData.noHp}
             onChange={handleChange}
           />
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <PasswordInput
               label="Kata Sandi"
               name="password"
@@ -221,13 +298,15 @@ export function RegisterWizardPage() {
               value={formData.password}
               onChange={handleChange}
             />
+
             <PasswordInput
               label="Ulangi Kata Sandi"
               name="confirmPassword"
               required
               placeholder="Ulangi sandi"
               error={
-                formData.confirmPassword && formData.confirmPassword !== formData.password
+                formData.confirmPassword &&
+                formData.confirmPassword !== formData.password
                   ? 'Konfirmasi kata sandi tidak cocok'
                   : null
               }
@@ -235,18 +314,22 @@ export function RegisterWizardPage() {
               onChange={handleChange}
             />
           </div>
+
           <PasswordChecklist password={formData.password} />
 
-          <div className="pt-4 flex justify-end">
-            <Button variant="primary" onClick={handleNext} className="gap-2">
+          <div className="flex justify-end pt-4">
+            <Button
+              variant="primary"
+              onClick={handleNext}
+              className="gap-2"
+            >
               <span>Lanjut ke Profil Usaha</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
         </div>
       )}
 
-      {/* LANGKAH 2: DATA USAHA */}
       {step === 2 && (
         <div className="space-y-4">
           <Input
@@ -258,7 +341,7 @@ export function RegisterWizardPage() {
             onChange={handleChange}
           />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Select
               label="Kecamatan Sentra Usaha"
               name="kecamatan"
@@ -283,6 +366,27 @@ export function RegisterWizardPage() {
             />
           </div>
 
+          <Select
+            label="Sektor Usaha (KBLI)"
+            name="kbli"
+            required
+            value={formData.kbli}
+            onChange={handleChange}
+          >
+            <option value="">Pilih sektor usaha</option>
+            {SEKTOR_KBLI.map((sektor) => (
+              <option key={sektor.kode} value={sektor.kode}>
+                {sektor.kode} — {sektor.nama}
+              </option>
+            ))}
+          </Select>
+
+          <p className="text-xs text-slate-500">
+            Pilih sektor yang paling sesuai dengan kegiatan utama usaha Anda.
+            Pilihan ini menggunakan klasifikasi sektor dari referensi data
+            Dinkop UKM Kabupaten Lebak.
+          </p>
+
           <Input
             label="Alamat Lengkap Sentra / Rumah Produksi"
             name="alamat"
@@ -297,37 +401,48 @@ export function RegisterWizardPage() {
             name="waUsaha"
             required
             placeholder="081234567890"
-            helperText="Hanya angka, 10-13 digit. Nomor ini tampil di katalog untuk dihubungi mitra pembeli"
-            error={formData.waUsaha ? phoneError(formData.waUsaha, 'Nomor WhatsApp') : null}
+            helperText="Hanya angka, 10-13 digit. Nomor ini tampil di katalog untuk dihubungi mitra pembeli."
+            error={
+              formData.waUsaha
+                ? phoneError(formData.waUsaha, 'Nomor WhatsApp')
+                : null
+            }
             value={formData.waUsaha}
             onChange={handleChange}
           />
 
           <DigitInput
-            label="Nomor Induk Berusaha (NIB)"
+            label="Nomor Induk Berusaha (NIB) — Opsional"
             name="nib"
-            required
-            placeholder="13 digit angka"
-            helperText={`13 digit angka sesuai izin OSS-RBA (${formData.nib.length}/13)`}
-            error={formData.nib && formData.nib.length !== 13 ? 'NIB harus tepat 13 digit angka' : null}
+            placeholder="Masukkan 13 digit jika sudah memiliki NIB"
+            helperText={`NIB tidak wajib saat pendaftaran. Anda dapat melengkapinya melalui Profil Usaha setelah akun dibuat. ${formData.nib.length}/13 digit`}
+            error={nibError(formData.nib)}
             value={formData.nib}
             onChange={handleChange}
           />
 
-          <div className="pt-4 flex items-center justify-between">
-            <Button variant="outline" onClick={() => setStep(1)} className="gap-2">
-              <ArrowLeft className="w-4 h-4" />
+          <div className="flex items-center justify-between pt-4">
+            <Button
+              variant="outline"
+              onClick={() => setStep(1)}
+              className="gap-2"
+            >
+              <ArrowLeft className="h-4 w-4" />
               <span>Kembali</span>
             </Button>
-            <Button variant="primary" onClick={handleNext} className="gap-2">
+
+            <Button
+              variant="primary"
+              onClick={handleNext}
+              className="gap-2"
+            >
               <span>Lanjut ke Komoditas</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
         </div>
       )}
 
-      {/* LANGKAH 3: KOMODITAS & PERNYATAAN */}
       {step === 3 && (
         <form onSubmit={handleSubmit} className="space-y-5">
           <Select
@@ -337,15 +452,21 @@ export function RegisterWizardPage() {
             value={formData.kategoriUtama}
             onChange={handleChange}
           >
-            <option value="olahan_pangan">Olahan Pangan (Gula Aren, Keripik, Kopi, dsb)</option>
-            <option value="kriya_tenun">Kriya & Tenun (Tenun Baduy, Anyaman, dsb)</option>
+            <option value="olahan_pangan">
+              Olahan Pangan (Gula Aren, Keripik, Kopi, dsb)
+            </option>
+            <option value="kriya_tenun">
+              Kriya & Tenun (Tenun Baduy, Anyaman, dsb)
+            </option>
           </Select>
 
           <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-              Sub-Komoditas / Produk Utama (Maksimal 5) <span className="text-rose-500">*</span>
+            <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+              Sub-Komoditas / Produk Utama (Maksimal 5){' '}
+              <span className="text-rose-500">*</span>
             </label>
-            <div className="flex gap-2 mb-2">
+
+            <div className="mb-2 flex gap-2">
               <input
                 type="text"
                 placeholder="contoh: Gula Aren Cetak, Tenun Motif Suat"
@@ -357,44 +478,56 @@ export function RegisterWizardPage() {
                     addSubKomoditas();
                   }
                 }}
-                className="flex-1 px-3.5 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-navy-900"
+                className="flex-1 rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy-900"
               />
-              <Button type="button" variant="outline" onClick={addSubKomoditas} size="sm">
-                <Plus className="w-4 h-4 mr-1" /> Tambah
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={addSubKomoditas}
+                size="sm"
+                disabled={formData.subKomoditas.length >= 5}
+              >
+                <Plus className="mr-1 h-4 w-4" />
+                Tambah
               </Button>
             </div>
+
             <div className="flex flex-wrap gap-2">
               {formData.subKomoditas.map((item) => (
                 <span
                   key={item}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-navy-50 text-navy-900 border border-navy-200"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-navy-200 bg-navy-50 px-3 py-1 text-xs font-semibold text-navy-900"
                 >
                   {item}
                   <button
                     type="button"
                     onClick={() => removeSubKomoditas(item)}
                     className="hover:text-rose-600"
+                    aria-label={`Hapus ${item}`}
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 </span>
               ))}
             </div>
           </div>
 
-          <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-2">
-            <div className="flex items-center gap-2 font-bold text-sm">
-              <ShieldCheck className="w-4 h-4 text-amber-700" />
-              <span>Unggah Dokumen Berkas</span>
+          <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+            <div className="flex items-center gap-2 text-sm font-bold">
+              <ShieldCheck className="h-4 w-4 text-amber-700" />
+              <span>Dokumen Legalitas</span>
             </div>
             <p>
-              Salinan fisik berkas NIB dan perizinan opsional (SPP-IRT, Halal) diunggah setelah akun Anda
-              berhasil dibuat melalui menu <strong>Profil Usaha & Legalitas</strong>.
+              Dokumen NIB dan perizinan lainnya dapat dilengkapi setelah akun
+              dibuat melalui menu <strong>Profil Usaha & Legalitas</strong>.
+              NIB tetap diperlukan apabila Anda mengajukan kurasi produk
+              sesuai persyaratan.
             </p>
           </div>
 
           <div className="pt-2">
-            <label className="flex items-start gap-3 cursor-pointer select-none">
+            <label className="flex cursor-pointer select-none items-start gap-3">
               <input
                 type="checkbox"
                 name="pernyataanBenar"
@@ -402,37 +535,48 @@ export function RegisterWizardPage() {
                 onChange={handleChange}
                 className="mt-1 rounded border-slate-300 text-navy-900 focus:ring-navy-900"
               />
-              <span className="text-xs text-slate-700 leading-relaxed">
-                Saya menyatakan dengan sungguh-sungguh bahwa seluruh data usaha, perizinan, dan alamat sentra
-                yang saya masukkan adalah benar dan dapat dipertanggungjawabkan kepada Dinas Koperasi & UMKM
-                Kabupaten Lebak. <span className="text-rose-500">*</span>
+              <span className="text-xs leading-relaxed text-slate-700">
+                Saya menyatakan dengan sungguh-sungguh bahwa seluruh data
+                usaha, perizinan, dan alamat sentra yang saya masukkan adalah
+                benar dan dapat dipertanggungjawabkan kepada Dinas Koperasi
+                & UMKM Kabupaten Lebak.{' '}
+                <span className="text-rose-500">*</span>
               </span>
             </label>
           </div>
 
-          <div className="pt-4 flex items-center justify-between">
-            <Button variant="outline" onClick={() => setStep(2)} className="gap-2">
-              <ArrowLeft className="w-4 h-4" />
+          <div className="flex items-center justify-between pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setStep(2)}
+              className="gap-2"
+            >
+              <ArrowLeft className="h-4 w-4" />
               <span>Kembali</span>
             </Button>
+
             <Button
               type="submit"
               variant="secondary"
               loading={loading}
               disabled={!formData.pernyataanBenar}
-              className="font-bold gap-2"
+              className="gap-2 font-bold"
             >
-              <Check className="w-4 h-4" />
+              <Check className="h-4 w-4" />
               <span>Selesaikan dan Ajukan Akun</span>
             </Button>
           </div>
         </form>
       )}
 
-      <div className="mt-8 pt-6 border-t border-slate-200 text-center">
+      <div className="mt-8 border-t border-slate-200 pt-6 text-center">
         <p className="text-sm text-slate-600">
           Sudah memiliki akun usaha?{' '}
-          <Link to="/login" className="font-bold text-navy-900 hover:text-amber-600 transition">
+          <Link
+            to="/login"
+            className="font-bold text-navy-900 transition hover:text-amber-600"
+          >
             Masuk di sini
           </Link>
         </p>
@@ -440,4 +584,5 @@ export function RegisterWizardPage() {
     </AuthLayout>
   );
 }
+
 export default RegisterWizardPage;

@@ -10,7 +10,10 @@ function startOfToday() {
 export const uploadDocumentSchema = z
   .object({
     jenis: z.enum(JENIS_DOKUMEN),
-    nomor: z.string().trim().optional(),
+    nomor: z.preprocess(
+  (val) => (typeof val === 'string' ? val.trim() : val),
+  z.string().optional(),
+),
     masaBerlaku: z
       .string()
       .optional()

@@ -2,6 +2,7 @@
 
 export function businessDto(b) {
   if (!b) return null;
+
   return {
     id: String(b._id),
     namaUsaha: b.namaUsaha,
@@ -10,6 +11,12 @@ export function businessDto(b) {
     tahunMulai: b.tahunMulai,
     waUsaha: b.waUsaha,
     nib: b.nib,
+
+    // Data sektor dan status kegiatan usaha.
+    kbli: b.kbli || '',
+    statusUsaha: b.statusUsaha || 'aktif',
+    statusUsahaUpdatedAt: b.statusUsahaUpdatedAt || null,
+
     kategoriUtama: b.kategoriUtama,
     subKomoditas: b.subKomoditas ?? [],
     updatedAt: b.updatedAt,
@@ -33,6 +40,7 @@ export function userDto(u, business = null) {
 
 export function documentDto(doc) {
   if (!doc) return null;
+
   return {
     id: String(doc._id),
     businessId: String(doc.businessId),

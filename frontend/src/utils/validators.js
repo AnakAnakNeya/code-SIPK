@@ -55,7 +55,13 @@ export function emailError(value) {
 }
 
 export function nibError(value) {
-  return /^\d{13}$/.test(String(value || '').trim()) ? null : `NIB harus tepat ${NIB_LENGTH} digit angka`;
+  const normalized = String(value || '').trim();
+
+  if (!normalized) return null;
+
+  return /^\d{13}$/.test(normalized)
+    ? null
+    : `NIB harus tepat ${NIB_LENGTH} digit angka`;
 }
 
 /** Daftar aturan kata sandi untuk checklist langsung di form. */
