@@ -1,27 +1,15 @@
-// ============================================================================
-// [PBI-01 & PBI-02] Profil Usaha (FR-01) & Unggah Berkas Legalitas (FR-02)
-// PIC: Naila (PBI-01) & Abdullah (PBI-02)
-// Kriteria:
-// - AC-01-16: UMKM boleh mengubah nama/alamat usaha, NIB terkunci demi integritas OSS-RBA
-// - AC-02-01 s/d AC-02-05: Unggah berkas NIB, SPP-IRT, Halal, Uji Umur Simpan, HKI (maks 2 MB)
-// - AC-02-10: Badge status verifikasi dinas (Valid, Perlu Revisi, Belum Diperiksa)
-// ============================================================================
-
 import React, { useState, useEffect } from 'react';
 import {
-  Building2,
   FileText,
   Upload,
+  Activity,
+  CalendarDays,
   CheckCircle2,
-  AlertTriangle,
-  Clock,
-  ExternalLink,
-  Trash2,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import api from '../../api/client.js';
 import { Card, CardHeader, CardContent, CardFooter } from '../../components/ui/Card.jsx';
-import { Input, Select, PhoneInput } from '../../components/ui/Input.jsx';
+import { Input, PhoneInput } from '../../components/ui/Input.jsx';
 import { phoneError, normalizePhone } from '../../utils/validators.js';
 import { Button } from '../../components/ui/Button.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
@@ -29,15 +17,58 @@ import { Alert } from '../../components/ui/Alert.jsx';
 import { CustomSelect } from '../../components/ui/CustomSelect.jsx';
 import { KECAMATAN } from '../../constants/kecamatan.js';
 
-const KECAMATAN_OPTIONS = KECAMATAN.map((k) => ({ value: k, label: k }));
+const KECAMATAN_OPTIONS = KECAMATAN.map((k) => ({
+  value: k,
+  label: k,
+}));
+
+const SEKTOR_KBLI = [
+  { value: 'G', label: 'G - Perdagangan Besar dan Eceran; Reparasi Mobil dan Sepeda Motor' },
+  { value: 'I', label: 'I - Penyediaan Akomodasi dan Penyediaan Makan Minum' },
+  { value: 'C', label: 'C - Industri Pengolahan' },
+  { value: 'S', label: 'S - Kegiatan Jasa Lainnya' },
+  { value: 'H', label: 'H - Pengangkutan dan Pergudangan' },
+  { value: 'J', label: 'J - Informasi dan Komunikasi' },
+  { value: 'B', label: 'B - Pertambangan dan Penggalian' },
+  { value: 'F', label: 'F - Konstruksi' },
+  { value: 'E', label: 'E - Pengelolaan Air, Air Limbah dan Daur Ulang Sampah' },
+  { value: 'D', label: 'D - Pengadaan Listrik, Gas, Uap/Air Panas dan Udara Dingin' },
+  { value: 'P', label: 'P - Pendidikan' },
+  { value: 'Q', label: 'Q - Aktivitas Kesehatan Manusia dan Aktivitas Sosial' },
+  { value: 'N', label: 'N - Aktivitas Penyewaan, Ketenagakerjaan dan Agen Perjalanan' },
+  { value: 'R', label: 'R - Kesenian, Hiburan dan Rekreasi' },
+  { value: 'M', label: 'M - Aktivitas Profesional, Ilmiah dan Teknis' },
+  { value: 'K', label: 'K - Aktivitas Keuangan dan Asuransi' },
+  { value: 'L', label: 'L - Real Estat' },
+];
+
+const STATUS_USAHA_OPTIONS = [
+  { value: 'aktif', label: 'Aktif' },
+  { value: 'tidak_aktif', label: 'Tidak Aktif' },
+];
+
+function formatTanggal(value) {
+  if (!value) return 'Belum tersedia';
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return 'Belum tersedia';
+
+  return new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(date);
+}
 
 export function ProfilUsahaPage() {
   const { user, refreshUser } = useAuth();
+
   const [loading, setLoading] = useState(false);
+  const [confirmingStatus, setConfirmingStatus] = useState(false);
   const [profileMsg, setProfileMsg] = useState(null);
   const [profileErr, setProfileErr] = useState(null);
 
-  // Profil Form State
   const [profile, setProfile] = useState({
     namaUsaha: '',
     kecamatan: 'Rangkasbitung',
@@ -45,11 +76,13 @@ export function ProfilUsahaPage() {
     tahunMulai: 2020,
     waUsaha: '',
     nib: '',
+    kbli: '',
+    statusUsaha: 'aktif',
+    statusUsahaUpdatedAt: null,
     kategoriUtama: 'olahan_pangan',
     subKomoditas: [],
   });
 
-  // Dokumen State
   const [documents, setDocuments] = useState([]);
   const [docLoading, setDocLoading] = useState(false);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
@@ -61,24 +94,12 @@ export function ProfilUsahaPage() {
   const [uploadErr, setUploadErr] = useState(null);
   const [reapplying, setReapplying] = useState(false);
 
-  const handleReapply = async () => {
-    setReapplying(true);
-    setProfileErr(null);
-    try {
-      await api.post('/profil/saya/ajukan-ulang');
-      setProfileMsg('Pengajuan ulang verifikasi akun berhasil dikirim ke dinas.');
-      await refreshUser();
-    } catch (e) {
-      setProfileErr(e.message || 'Gagal mengajukan ulang akun');
-    } finally {
-      setReapplying(false);
-    }
-  };
+  const nibSudahTerdaftar = Boolean(profile.nib?.trim());
 
-  // Fetch Profil & Dokumen
   const loadData = async () => {
     try {
       const res = await api.get('/profil/saya');
+
       if (res.data) {
         setProfile({
           namaUsaha: res.data.namaUsaha || '',
@@ -87,12 +108,15 @@ export function ProfilUsahaPage() {
           tahunMulai: res.data.tahunMulai || 2020,
           waUsaha: res.data.waUsaha || '',
           nib: res.data.nib || '',
+          kbli: res.data.kbli || '',
+          statusUsaha: res.data.statusUsaha || 'aktif',
+          statusUsahaUpdatedAt: res.data.statusUsahaUpdatedAt || null,
           kategoriUtama: res.data.kategoriUtama || 'olahan_pangan',
           subKomoditas: res.data.subKomoditas || [],
         });
       }
     } catch (err) {
-      setProfileErr(err.message);
+      setProfileErr(err.message || 'Gagal memuat profil usaha');
     }
 
     try {
@@ -100,7 +124,7 @@ export function ProfilUsahaPage() {
       const resDocs = await api.get('/documents/mine');
       setDocuments(resDocs.data || []);
     } catch {
-      // ignore
+      // Kegagalan memuat dokumen tidak menghentikan halaman profil.
     } finally {
       setDocLoading(false);
     }
@@ -110,27 +134,97 @@ export function ProfilUsahaPage() {
     loadData();
   }, []);
 
+  const handleReapply = async () => {
+    setReapplying(true);
+    setProfileErr(null);
+    setProfileMsg(null);
+
+    try {
+      await api.post('/profil/saya/ajukan-ulang');
+      setProfileMsg(
+        'Pengajuan ulang verifikasi akun berhasil dikirim ke dinas.',
+      );
+      await refreshUser();
+    } catch (e) {
+      setProfileErr(e.message || 'Gagal mengajukan ulang akun');
+    } finally {
+      setReapplying(false);
+    }
+  };
+
+  const handleConfirmStatus = async () => {
+    setConfirmingStatus(true);
+    setProfileErr(null);
+    setProfileMsg(null);
+
+    try {
+      await api.post('/profil/saya/konfirmasi-status');
+
+      setProfileMsg(
+        'Kondisi usaha berhasil dikonfirmasi. Tanggal konfirmasi telah diperbarui.',
+      );
+
+      await loadData();
+    } catch (err) {
+      setProfileErr(
+        err.message || 'Gagal mengonfirmasi kondisi usaha.',
+      );
+    } finally {
+      setConfirmingStatus(false);
+    }
+  };
+
   const handleProfileSubmit = async (e) => {
     e.preventDefault();
     setProfileErr(null);
     setProfileMsg(null);
+
     const hpErr = phoneError(profile.waUsaha, 'Nomor WhatsApp');
+
     if (hpErr) {
       setProfileErr(hpErr);
       return;
     }
+
+    if (!profile.kbli) {
+      setProfileErr('Pilih sektor usaha terlebih dahulu.');
+      return;
+    }
+
+    if (!['aktif', 'tidak_aktif'].includes(profile.statusUsaha)) {
+      setProfileErr('Pilih status usaha yang valid.');
+      return;
+    }
+
+    const nibValue = profile.nib.trim();
+
+    if (!nibSudahTerdaftar && nibValue && !/^\d{13}$/.test(nibValue)) {
+      setProfileErr('NIB harus tepat 13 digit angka.');
+      return;
+    }
+
     setLoading(true);
 
     try {
-      const res = await api.put('/profil/saya', {
+      const payload = {
         namaUsaha: profile.namaUsaha,
         kecamatan: profile.kecamatan,
         alamat: profile.alamat,
         tahunMulai: Number(profile.tahunMulai),
         waUsaha: normalizePhone(profile.waUsaha),
         subKomoditas: profile.subKomoditas,
-      });
+        kbli: profile.kbli,
+        statusUsaha: profile.statusUsaha,
+      };
+
+      if (!nibSudahTerdaftar && nibValue) {
+        payload.nib = nibValue;
+      }
+
+      await api.put('/profil/saya', payload);
+
       setProfileMsg('Perubahan profil usaha berhasil disimpan.');
+      await loadData();
       await refreshUser();
     } catch (err) {
       setProfileErr(err.message || 'Gagal menyimpan profil usaha');
@@ -144,31 +238,53 @@ export function ProfilUsahaPage() {
     setUploadErr(null);
 
     if (!fileToUpload) {
-      setUploadErr('Pilih berkas dokumen PDF atau JPG/PNG terlebih dahulu');
+      setUploadErr('Pilih berkas dokumen PDF atau JPG/PNG terlebih dahulu.');
+      return;
+    }
+
+    if (fileToUpload.size > 2 * 1024 * 1024) {
+      setUploadErr('Ukuran berkas maksimal 2 MB.');
+      return;
+    }
+
+    if (selectedJenis === 'nib' && !/^\d{13}$/.test(docNomor.trim())) {
+      setUploadErr('Nomor NIB harus tepat 13 digit angka.');
       return;
     }
 
     const formData = new FormData();
     formData.append('file', fileToUpload);
     formData.append('jenis', selectedJenis);
-    if (docNomor) formData.append('nomor', docNomor);
-    if (masaBerlaku) formData.append('masaBerlaku', masaBerlaku);
-    if (selectedJenis === 'uji_umur_simpan') formData.append('masaSimpanBulan', masaSimpanBulan);
+
+    if (docNomor.trim()) {
+      formData.append('nomor', docNomor.trim());
+    }
+
+    if (masaBerlaku) {
+      formData.append('masaBerlaku', masaBerlaku);
+    }
+
+    if (selectedJenis === 'uji_umur_simpan') {
+      formData.append('masaSimpanBulan', masaSimpanBulan);
+    }
 
     try {
       await api.post('/documents', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
+
       setUploadModalOpen(false);
       setFileToUpload(null);
       setDocNomor('');
-      loadData();
+      setMasaBerlaku('');
+      await loadData();
     } catch (err) {
       setUploadErr(err.message || 'Gagal mengunggah berkas');
     }
   };
 
-  const getDoc = (jenis) => documents.find((d) => d.jenis === jenis);
+  const getDoc = (jenis) =>
+    documents.find((d) => d.jenis === jenis);
 
   const DOC_LIST =
     profile.kategoriUtama === 'kriya_tenun'
@@ -229,7 +345,7 @@ export function ProfilUsahaPage() {
           Profil Usaha & Kelengkapan Dokumen
         </h1>
         <p className="text-sm text-slate-500 mt-0.5">
-          Kelola data sentra usaha dan unggah berkas legalitas untuk kurasi dinas.
+          Kelola data usaha, sektor kegiatan, status operasional, dan dokumen legalitas.
         </p>
       </div>
 
@@ -240,12 +356,13 @@ export function ProfilUsahaPage() {
               Pendaftaran Akun Ditolak oleh Dinas
             </span>
             <p className="text-sm font-semibold text-rose-900">
-              Catatan Dinas: {user?.catatanStatus || 'Silakan lengkapi berkas NIB atau perbaiki data profil usaha Anda.'}
+              Catatan Dinas: {user?.catatanStatus || 'Silakan perbaiki data profil usaha Anda.'}
             </p>
             <p className="text-xs text-rose-600">
-              Perbaiki informasi atau perizinan Anda di bawah, kemudian klik tombol ajukan ulang verifikasi.
+              Perbaiki informasi atau lengkapi dokumen, kemudian ajukan ulang verifikasi.
             </p>
           </div>
+
           <Button
             onClick={handleReapply}
             loading={reapplying}
@@ -263,13 +380,13 @@ export function ProfilUsahaPage() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Kolom Kiri: Form Profil Usaha (AC-01-16) */}
         <div className="lg:col-span-7">
           <Card>
             <CardHeader
               title="Informasi Unit Usaha"
-              description="Data alamat dan kontak yang ditampilkan pada direktori binaan dinas"
+              description="Data alamat, kontak, sektor, dan status operasional usaha."
             />
+
             <form onSubmit={handleProfileSubmit}>
               <CardContent className="space-y-4">
                 {profileMsg && <Alert type="success">{profileMsg}</Alert>}
@@ -279,14 +396,18 @@ export function ProfilUsahaPage() {
                   label="Nama Unit Usaha"
                   required
                   value={profile.namaUsaha}
-                  onChange={(e) => setProfile({ ...profile, namaUsaha: e.target.value })}
+                  onChange={(e) =>
+                    setProfile({ ...profile, namaUsaha: e.target.value })
+                  }
                 />
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <CustomSelect
                     label="Kecamatan Sentra"
                     value={profile.kecamatan}
-                    onChange={(val) => setProfile({ ...profile, kecamatan: val })}
+                    onChange={(val) =>
+                      setProfile({ ...profile, kecamatan: val })
+                    }
                     options={KECAMATAN_OPTIONS}
                     placeholder="Pilih kecamatan..."
                   />
@@ -296,7 +417,9 @@ export function ProfilUsahaPage() {
                     type="number"
                     required
                     value={profile.tahunMulai}
-                    onChange={(e) => setProfile({ ...profile, tahunMulai: e.target.value })}
+                    onChange={(e) =>
+                      setProfile({ ...profile, tahunMulai: e.target.value })
+                    }
                   />
                 </div>
 
@@ -304,32 +427,135 @@ export function ProfilUsahaPage() {
                   label="Alamat Sentra / Rumah Produksi"
                   required
                   value={profile.alamat}
-                  onChange={(e) => setProfile({ ...profile, alamat: e.target.value })}
+                  onChange={(e) =>
+                    setProfile({ ...profile, alamat: e.target.value })
+                  }
                 />
 
                 <PhoneInput
                   label="WhatsApp Usaha / Pemasaran"
                   required
-                  helperText="Hanya angka, diawali 08, 10-13 digit"
-                  error={profile.waUsaha ? phoneError(profile.waUsaha, 'Nomor WhatsApp') : null}
+                  helperText="Hanya angka, diawali 08, 10-13 digit."
+                  error={
+                    profile.waUsaha
+                      ? phoneError(profile.waUsaha, 'Nomor WhatsApp')
+                      : null
+                  }
                   value={profile.waUsaha}
-                  onChange={(e) => setProfile({ ...profile, waUsaha: e.target.value })}
+                  onChange={(e) =>
+                    setProfile({ ...profile, waUsaha: e.target.value })
+                  }
                 />
 
-                {/* NIB Terkunci: Hanya Dinas yang berhak mengubah (AC-01-16) */}
+                <div>
+                  <CustomSelect
+                    label="Sektor Usaha (Referensi KBLI)"
+                    value={profile.kbli}
+                    onChange={(val) =>
+                      setProfile({ ...profile, kbli: val })
+                    }
+                    options={SEKTOR_KBLI}
+                    placeholder="Pilih sektor usaha..."
+                  />
+                  <p className="text-xs text-slate-500 mt-1">
+                    Pilih sektor kegiatan usaha yang paling sesuai dengan aktivitas utama UMKM.
+                  </p>
+                </div>
+
+                <div>
+                  <CustomSelect
+                    label="Status Kegiatan Usaha"
+                    value={profile.statusUsaha}
+                    onChange={(val) =>
+                      setProfile({ ...profile, statusUsaha: val })
+                    }
+                    options={STATUS_USAHA_OPTIONS}
+                    placeholder="Pilih status usaha..."
+                  />
+                  <p className="text-xs text-slate-500 mt-1">
+                    Status ini menunjukkan kondisi operasional usaha dan berbeda dari status verifikasi akun.
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-3">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                    <Activity className="w-4 h-4" />
+                    Informasi Status Usaha
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge
+                      status={
+                        profile.statusUsaha === 'aktif'
+                          ? 'aktif'
+                          : 'tidak_aktif'
+                      }
+                      size="sm"
+                    />
+                    <span className="text-xs text-slate-500">
+                      Terakhir dikonfirmasi: {formatTanggal(profile.statusUsahaUpdatedAt)}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-slate-200 pt-3">
+                    <div className="flex items-start gap-2">
+                      <CalendarDays className="w-4 h-4 text-slate-500 mt-0.5 shrink-0" />
+                      <p className="text-xs text-slate-600">
+                        Konfirmasikan kondisi operasional usaha secara berkala setiap 6 bulan. Konfirmasi ini tidak mengubah status usaha.
+                      </p>
+                    </div>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      loading={confirmingStatus}
+                      disabled={confirmingStatus || loading}
+                      onClick={handleConfirmStatus}
+                      className="shrink-0 font-semibold"
+                    >
+                      <CheckCircle2 className="w-4 h-4 mr-1.5" />
+                      Konfirmasi Status Usaha
+                    </Button>
+                  </div>
+                </div>
+
                 <div>
                   <Input
                     label="Nomor Induk Berusaha (NIB)"
                     value={profile.nib}
-                    disabled
-                    helperText="NIB terkunci demi integritas perizinan OSS-RBA. Hubungi dinas bila ada perubahan NIB."
-                    className="opacity-80"
+                    disabled={nibSudahTerdaftar}
+                    maxLength={13}
+                    placeholder="Masukkan 13 digit NIB (opsional)"
+                    onChange={(e) =>
+                      setProfile({
+                        ...profile,
+                        nib: e.target.value.replace(/\D/g, '').slice(0, 13),
+                      })
+                    }
+                    helperText={
+                      nibSudahTerdaftar
+                        ? 'NIB sudah terdaftar dan dikunci demi integritas data perizinan OSS-RBA.'
+                        : 'Opsional. NIB dapat dilengkapi nanti. Jika diisi, harus tepat 13 digit angka.'
+                    }
                   />
+
+                  {!nibSudahTerdaftar && (
+                    <p className="text-xs text-slate-500 mt-1">
+                      NIB yang telah disimpan tidak dapat diubah melalui halaman ini.
+                    </p>
+                  )}
                 </div>
               </CardContent>
 
               <CardFooter className="justify-end">
-                <Button type="submit" variant="primary" loading={loading} className="font-bold">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  loading={loading}
+                  disabled={loading || confirmingStatus}
+                  className="font-bold"
+                >
                   Simpan Perubahan Profil
                 </Button>
               </CardFooter>
@@ -337,16 +563,21 @@ export function ProfilUsahaPage() {
           </Card>
         </div>
 
-        {/* Kolom Kanan: Dokumen Izin Usaha (PBI-02) */}
         <div className="lg:col-span-5 space-y-4">
           <Card>
             <CardHeader
               title="Dokumen Legalitas Izin"
-              description="Unggah salinan PDF atau JPG/PNG (maksimal 2 MB)"
+              description="Unggah salinan PDF atau JPG/PNG (maksimal 2 MB)."
             />
+
             <CardContent className="space-y-3">
+              {docLoading && (
+                <p className="text-xs text-slate-500">Memuat dokumen...</p>
+              )}
+
               {DOC_LIST.map((item) => {
                 const doc = getDoc(item.jenis);
+
                 return (
                   <div
                     key={item.jenis}
@@ -357,10 +588,14 @@ export function ProfilUsahaPage() {
                         <span className="text-xs font-bold text-navy-900 leading-snug">
                           {item.label}
                         </span>
+
                         {item.wajib && (
-                          <span className="text-[10px] text-rose-500 font-semibold shrink-0">*wajib</span>
+                          <span className="text-[10px] text-rose-500 font-semibold shrink-0">
+                            *wajib untuk kurasi
+                          </span>
                         )}
                       </div>
+
                       {item.penerbit && (
                         <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
                           Penerbit: {item.penerbit}
@@ -371,6 +606,7 @@ export function ProfilUsahaPage() {
                         {doc ? (
                           <>
                             <Badge status={doc.statusVerifikasi} size="sm" />
+
                             {doc.file?.namaAsli && (
                               <a
                                 href={`/api/v1/documents/${doc.id}/file`}
@@ -379,12 +615,16 @@ export function ProfilUsahaPage() {
                                 className="text-[11px] text-navy-900 hover:underline flex items-center gap-1 truncate max-w-[120px]"
                               >
                                 <FileText className="w-3 h-3 shrink-0" />
-                                <span className="truncate">{doc.file.namaAsli}</span>
+                                <span className="truncate">
+                                  {doc.file.namaAsli}
+                                </span>
                               </a>
                             )}
                           </>
                         ) : (
-                          <span className="text-xs text-slate-400 italic">Belum diunggah</span>
+                          <span className="text-xs text-slate-400 italic">
+                            Belum diunggah
+                          </span>
                         )}
                       </div>
 
@@ -400,8 +640,12 @@ export function ProfilUsahaPage() {
                       size="sm"
                       onClick={() => {
                         setSelectedJenis(item.jenis);
-                        setDocNomor(doc?.nomor || (item.jenis === 'nib' ? profile.nib : ''));
+                        setDocNomor(
+                          doc?.nomor ||
+                            (item.jenis === 'nib' ? profile.nib : ''),
+                        );
                         setUploadErr(null);
+                        setFileToUpload(null);
                         setUploadModalOpen(true);
                       }}
                     >
@@ -416,7 +660,6 @@ export function ProfilUsahaPage() {
         </div>
       </div>
 
-      {/* Modal Unggah Dokumen */}
       {uploadModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
@@ -432,7 +675,11 @@ export function ProfilUsahaPage() {
                 required
                 value={docNomor}
                 onChange={(e) => setDocNomor(e.target.value)}
-                placeholder={selectedJenis === 'nib' ? '13 digit NIB' : 'Nomor registrasi resmi'}
+                placeholder={
+                  selectedJenis === 'nib'
+                    ? '13 digit NIB'
+                    : 'Nomor registrasi resmi'
+                }
               />
 
               {['halal', 'spp_irt'].includes(selectedJenis) && (
@@ -459,21 +706,30 @@ export function ProfilUsahaPage() {
 
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                  Pilih File Berkas (PDF atau JPG/PNG, maks 2 MB) <span className="text-rose-500">*</span>
+                  Pilih File Berkas (PDF atau JPG/PNG, maks 2 MB){' '}
+                  <span className="text-rose-500">*</span>
                 </label>
+
                 <input
                   type="file"
                   accept=".pdf,image/jpeg,image/png"
                   required
-                  onChange={(e) => setFileToUpload(e.target.files?.[0] || null)}
+                  onChange={(e) =>
+                    setFileToUpload(e.target.files?.[0] || null)
+                  }
                   className="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-navy-900 file:text-white hover:file:bg-navy-800"
                 />
               </div>
 
               <div className="pt-4 flex items-center justify-end gap-2">
-                <Button variant="outline" onClick={() => setUploadModalOpen(false)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setUploadModalOpen(false)}
+                >
                   Batal
                 </Button>
+
                 <Button type="submit" variant="primary">
                   Unggah Berkas
                 </Button>
@@ -485,4 +741,5 @@ export function ProfilUsahaPage() {
     </div>
   );
 }
+
 export default ProfilUsahaPage;

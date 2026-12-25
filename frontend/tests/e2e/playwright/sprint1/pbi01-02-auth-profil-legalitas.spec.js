@@ -1,3 +1,4 @@
+
 import { expect, test } from '@playwright/test';
 import { ACCOUNTS, login, loginAsUmkm } from '../helpers/auth.js';
 
@@ -20,19 +21,30 @@ test.describe('PBI-01 & PBI-02 - Autentikasi, RBAC, Profil Usaha, dan Legalitas 
     await expect(page.getByText(/Dasbor Analitik Pembinaan/i)).toHaveCount(0);
   });
 
-  test('TC-PBI01-004 halaman profil usaha mengunci field NIB OSS-RBA', async ({ page }) => {
+  test('TC-PBI01-004 halaman profil usaha mengunci NIB yang sudah terdaftar', async ({ page }) => {
     await loginAsUmkm(page);
     await page.goto('/umkm/profil');
-    await expect(page.getByRole('heading', { name: /Profil Usaha & Kelengkapan Dokumen/i })).toBeVisible();
-    await expect(page.getByText(/NIB terkunci demi integritas perizinan OSS-RBA/i)).toBeVisible();
+
+    await expect(
+      page.getByRole('heading', { name: /Profil Usaha & Kelengkapan Dokumen/i })
+    ).toBeVisible();
+
+    const nibField = page.getByPlaceholder('Masukkan 13 digit NIB (opsional)');
+
+    await expect(nibField).toBeVisible();
+    await expect(nibField).toBeDisabled();
+
+    await expect(
+      page.getByText(/NIB sudah terdaftar dan dikunci demi integritas data perizinan OSS-RBA/i)
+    ).toBeVisible();
   });
 
-  test('TC-PBI02-001 dokumen legalitas menampilkan penerbit resmi termasuk PT Cipta Karya Pangan Pasundan', async ({
-    page,
-  }) => {
+  test('TC-PBI02-001 dokumen legalitas menampilkan penerbit resmi termasuk PT Cipta Karya Pangan Pasundan', async ({ page }) => {
     await loginAsUmkm(page);
     await page.goto('/umkm/profil');
+
     await expect(page.getByText(/Dinas Kesehatan Kabupaten Lebak/i)).toBeVisible();
+    await expect(page.getByText(/Badan Penyelenggara Produk Halal/i)).toHaveCount(0);
     await expect(page.getByText(/Badan Penyelenggara Jaminan Produk Halal \(BPJPH\)/i)).toBeVisible();
     await expect(page.getByText(/PT Cipta Karya Pangan Pasundan/i)).toBeVisible();
     await expect(page.getByText(/Direktorat Jenderal Kekayaan Intelektual \(DJKI\)/i)).toBeVisible();
