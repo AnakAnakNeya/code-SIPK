@@ -1,3 +1,4 @@
+
 import test, { describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
@@ -24,6 +25,7 @@ let stafUser;
 let umkmUser;
 let business;
 let product;
+let asepUserId;
 
 const PASSWORD_PLAIN = 'Password123!';
 
@@ -151,7 +153,6 @@ describe('Sprint 3: Dasbor Analitik dan Manajemen Akun', () => {
 
     const data = res.body.data;
 
-    // KPI utama pendataan UMKM
     assert.ok(data.kpi);
     assert.equal(data.kpi.umkmTerdaftar, 1);
     assert.equal(data.kpi.usahaAktif, 1);
@@ -159,12 +160,10 @@ describe('Sprint 3: Dasbor Analitik dan Manajemen Akun', () => {
     assert.equal(data.kpi.perluPembaruan, 0);
     assert.equal(data.kpi.produkLolosKurasi, 1);
 
-    // Metadata dashboard
     assert.ok(data.kpiMeta);
     assert.equal(data.kpiMeta.batasPembaruanBulan, 6);
     assert.equal(data.kpiMeta.akunMenunggu, 0);
 
-    // Antrean verifikasi
     assert.ok(data.antreanHariIni);
     assert.equal(
       typeof data.antreanHariIni.totalKurasiAktif,
@@ -172,7 +171,6 @@ describe('Sprint 3: Dasbor Analitik dan Manajemen Akun', () => {
     );
     assert.ok(Array.isArray(data.antreanVerifikasi));
 
-    // Sebaran status usaha per kecamatan
     assert.ok(Array.isArray(data.sebaranKecamatan));
     assert.ok(data.sebaranKecamatan.length > 0);
 
@@ -185,13 +183,11 @@ describe('Sprint 3: Dasbor Analitik dan Manajemen Akun', () => {
     assert.equal(kecamatanDenganData.tidakAktif, 0);
     assert.equal(kecamatanDenganData.perluPembaruan, 0);
 
-    // Data acuan PL-KUMKM
     assert.ok(data.sensusDinkop);
     assert.equal(data.sensusDinkop.totalUmkm, 141436);
     assert.equal(data.sensusDinkop.sektorKbli.length, 17);
     assert.match(data.sensusDinkop.sumber, /PL-KUMKM/i);
 
-    // Fitur di luar ruang lingkup tidak lagi menjadi KPI
     assert.equal(data.kpi.rfqTerpenuhi, undefined);
     assert.equal(data.kpi.antreanSintesa, undefined);
     assert.equal(data.agendaEvent, undefined);
@@ -210,22 +206,18 @@ describe('Sprint 3: Dasbor Analitik dan Manajemen Akun', () => {
     assert.ok(data.profil);
     assert.equal(data.profil.namaUsaha, 'UMKM Tenun Baduy Asli');
 
-    // Informasi profil dan status usaha
     assert.ok(data.profil.kbli);
     assert.equal(data.profil.statusUsaha, 'aktif');
     assert.ok(data.profil.statusUsahaUpdatedAt);
     assert.equal(typeof data.profil.perluPembaruan, 'boolean');
     assert.equal(data.profil.batasPembaruanBulan, 6);
 
-    // Ringkasan produk
     assert.ok(data.produk);
     assert.equal(data.produk.terkurasi, 1);
     assert.equal(data.produk.total, 1);
 
-    // Riwayat pengajuan kurasi
     assert.ok(Array.isArray(data.pengajuanTerakhir));
 
-    // Fitur di luar ruang lingkup
     assert.equal(data.rfqCocokCount, undefined);
     assert.equal(data.sintesaAktif, undefined);
     assert.equal(data.eventDiikutiCount, undefined);
@@ -234,6 +226,12 @@ describe('Sprint 3: Dasbor Analitik dan Manajemen Akun', () => {
   // ==========================================
   // PBI-16: Manajemen Akun & Log Audit
   // ==========================================
+
+  test('PBI-16: Pengguna tanpa login ditolak mengakses manajemen akun', async () => {
+    const res = await request(app).get('/api/v1/accounts');
+
+    assert.equal(res.status, 401);
+  });
 
   test('PBI-16: Staf ditolak mengakses menu akun Kabid (403)', async () => {
     const res = await request(app)
@@ -258,6 +256,69 @@ describe('Sprint 3: Dasbor Analitik dan Manajemen Akun', () => {
     assert.equal(res.body.data.user.role, 'staf');
     assert.equal(res.body.data.user.mustChangePassword, true);
     assert.ok(res.body.data.tempPassword);
+
+    asepUserId = res.body.data.user._id;
+    assert.ok(asepUserId);
+  });
+
+  test('PBI-16: Kabid wajib memberikan alasan saat menonaktifkan akun', async () => {
+    const invalidRes = await request(app)
+      .patch(`/api/v1/accounts/${asepUserId}/status`)
+      .set('Cookie', kabidCookie)
+      .send({ status: 'nonaktif' });
+
+    assert.notEqual(invalidRes.status, 200);
+
+    const validRes = await request(app)
+      .patch(`/api/v1/accounts/${asepUserId}/status`)
+      .set('Cookie', kabidCookie)
+      .send({
+        status: 'nonaktif',
+        alasan: 'Penonaktifan untuk pengujian PBI-16.',
+      });
+
+    assert.equal(validRes.status, 200);
+
+    const reactivationRes = await request(app)
+      .patch(`/api/v1/accounts/${asepUserId}/status`)
+      .set('Cookie', kabidCookie)
+      .send({ status: 'aktif' });
+
+    assert.equal(reactivationRes.status, 200);
+  });
+
+  test('PBI-16: Kabid dapat mengubah role staf menjadi mitra', async () => {
+    const res = await request(app)
+      .patch(`/api/v1/accounts/${asepUserId}/role`)
+      .set('Cookie', kabidCookie)
+      .send({ role: 'mitra' });
+
+    assert.equal(res.status, 200);
+
+    const updatedUser = await User.findById(asepUserId);
+    assert.equal(updatedUser.role, 'mitra');
+  });
+
+  test('PBI-16: Reset password menghasilkan password sementara baru', async () => {
+    const res = await request(app)
+      .post(`/api/v1/accounts/${asepUserId}/reset-password`)
+      .set('Cookie', kabidCookie);
+
+    assert.equal(res.status, 200);
+    assert.ok(res.body.data.tempPassword);
+
+    const updatedUser = await User.findById(asepUserId)
+      .select('+passwordHash');
+
+    assert.ok(updatedUser);
+    assert.equal(updatedUser.mustChangePassword, true);
+
+    const passwordMatches = await bcrypt.compare(
+      res.body.data.tempPassword,
+      updatedUser.passwordHash,
+    );
+
+    assert.equal(passwordMatches, true);
   });
 
   test('PBI-16: Kabid melihat matriks hak akses dan riwayat log audit', async () => {
