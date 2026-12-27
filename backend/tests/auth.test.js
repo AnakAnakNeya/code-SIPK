@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
@@ -137,6 +137,18 @@ describe('POST /auth/register', () => {
     assert.equal(res.body.error.fields.nib, 'NIB sudah terdaftar');
   });
 
+  it('menolak registrasi tanpa memilih sektor KBLI (422)', async () => {
+    const res = await request(app)
+      .post(`${API}/auth/register`)
+      .send(payload({ kbli: '' }));
+
+    assert.equal(res.status, 422);
+    assert.equal(res.body.error.code, 'VALIDATION_ERROR');
+    assert.ok(res.body.error.fields.kbli);
+
+    assert.equal(await User.countDocuments(), 0);
+    assert.equal(await BusinessProfile.countDocuments(), 0);
+  });
   it('memvalidasi kata sandi, kecamatan, dan pernyataan', async () => {
     const res = await request(app).post(`${API}/auth/register`).send(
       payload({
