@@ -7,8 +7,28 @@ export const getMine = asyncHandler(async (req, res) => {
 });
 
 export const updateMine = asyncHandler(async (req, res) => {
-  const profile = await service.updateProfile(req.businessId, req.user.id, req.body, req.ip);
+  const profile = await service.updateProfile(
+    req.businessId,
+    req.user.id,
+    req.body,
+    req.ip,
+  );
+
   ok(res, businessDto(profile), 'Profil usaha berhasil diperbarui');
+});
+
+export const confirmStatusMine = asyncHandler(async (req, res) => {
+  const profile = await service.confirmBusinessStatus(
+    req.businessId,
+    req.user.id,
+    req.ip,
+  );
+
+  ok(
+    res,
+    businessDto(profile),
+    'Kondisi usaha berhasil dikonfirmasi',
+  );
 });
 
 export const listDirectory = asyncHandler(async (req, res) => {
@@ -24,12 +44,28 @@ export const getSummary = asyncHandler(async (req, res) => {
 export const verifyAccount = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const { keputusan, catatan } = req.body;
-  const result = await service.verifyAccount(id, req.user.id, { keputusan, catatan }, req.ip);
-  ok(res, result, `Akun UMKM berhasil di-${keputusan === 'setuju' ? 'setujui' : 'tolak'}`);
+
+  const result = await service.verifyAccount(
+    id,
+    req.user.id,
+    { keputusan, catatan },
+    req.ip,
+  );
+
+  ok(
+    res,
+    result,
+    `Akun UMKM berhasil di-${keputusan === 'setuju' ? 'setujui' : 'tolak'}`,
+  );
 });
 
 export const registerManual = asyncHandler(async (req, res) => {
-  const result = await service.registerManualByDinas(req.body, req.user.id, req.ip);
+  const result = await service.registerManualByDinas(
+    req.body,
+    req.user.id,
+    req.ip,
+  );
+
   ok(res, result, 'UMKM berhasil didaftarkan secara manual oleh dinas', 201);
 });
 
@@ -41,12 +77,25 @@ export const getDetail = asyncHandler(async (req, res) => {
 export const exportExcel = asyncHandler(async (req, res) => {
   const buffer = await service.exportDirectoryExcel(req.query);
   const filename = `Direktori_UMKM_Lebak_${Date.now()}.xlsx`;
-  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+
+  res.setHeader(
+    'Content-Type',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  );
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="${filename}"`,
+  );
+
   res.send(buffer);
 });
 
 export const reapply = asyncHandler(async (req, res) => {
-  const result = await service.reapplyAccount(req.businessId, req.user.id, req.ip);
+  const result = await service.reapplyAccount(
+    req.businessId,
+    req.user.id,
+    req.ip,
+  );
+
   ok(res, result, 'Pengajuan ulang akun berhasil dikirim');
 });

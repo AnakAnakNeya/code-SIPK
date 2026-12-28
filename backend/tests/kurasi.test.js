@@ -1,4 +1,3 @@
-
 import assert from 'node:assert/strict';
 import {
   after,
@@ -82,9 +81,10 @@ async function buatFixture({
   });
 
   const business = await BusinessProfile.create({
-    userId: umkm._id,
-    namaUsaha: 'Tenun Kanekes Sejahtera',
-    kecamatan: 'Leuwidamar',
+  userId: umkm._id,
+  namaUsaha: 'Tenun Kanekes Sejahtera',
+  kbli: 'C',
+  kecamatan: 'Leuwidamar',
     alamat: 'Desa Kanekes, Kabupaten Lebak',
     tahunMulai: 2020,
     waUsaha: '081234567890',
@@ -347,9 +347,10 @@ describe('PBI-04 - Validasi butir revisi', () => {
       });
 
       const biz = await BusinessProfile.create({
-        userId: umkm._id,
-        namaUsaha: 'Sanggar Tenun E2E',
-        kecamatan: 'Leuwidamar',
+  userId: umkm._id,
+  namaUsaha: 'Sanggar Tenun E2E',
+  kbli: 'C',
+  kecamatan: 'Leuwidamar',
         alamat: 'Desa Kanekes',
         tahunMulai: 2019,
         waUsaha: '081234560001',

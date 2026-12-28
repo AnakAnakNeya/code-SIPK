@@ -8,58 +8,235 @@ import Product from '../../models/Product.js';
 import { AppError } from '../../utils/AppError.js';
 import auditLog from '../../utils/auditLog.js';
 import { KECAMATAN } from '../../constants/kecamatan.js';
+import { SEKTOR_KBLI } from '../../constants/kbli.js';
+
+const STATUS_USAHA_VALID = ['aktif', 'tidak_aktif'];
+const BATAS_PEMBARUAN_BULAN = 6;
+
+const getSektorLabel = (kode) =>
+  SEKTOR_KBLI.find((item) => item.kode === kode)?.nama || '-';
 
 export async function getProfile(businessId) {
   const profile = await BusinessProfile.findById(businessId);
-  if (!profile) throw AppError.notFound('Profil usaha tidak ditemukan.');
+
+  if (!profile) {
+    throw AppError.notFound('Profil usaha tidak ditemukan.');
+  }
+
   return profile;
 }
 
-/** Ubah profil usaha. NIB tidak termasuk (hanya dinas yang boleh, AC-01-16). */
+/**
+ * Ubah profil usaha.
+ * NIB dapat ditambahkan jika belum tersedia, tetapi tidak dapat diganti
+ * jika sebelumnya sudah terdaftar.
+ *
+ * Tanggal perubahan status usaha ditentukan oleh server.
+ */
 export async function updateProfile(businessId, userId, changes, ip) {
   const profile = await getProfile(businessId);
-  Object.assign(profile, changes);
+  const updates = { ...changes };
+
+  // Timestamp tidak boleh ditentukan langsung oleh pengguna.
+  delete updates.statusUsahaUpdatedAt;
+
+  if (Object.hasOwn(updates, 'nib')) {
+    const newNib = String(updates.nib ?? '').trim();
+
+    if (!newNib) {
+      delete updates.nib;
+    } else {
+      if (!/^\d{13}$/.test(newNib)) {
+        throw AppError.badRequest('NIB harus tepat 13 digit angka.');
+      }
+
+      if (profile.nib && profile.nib !== newNib) {
+        throw AppError.forbidden(
+          'NIB yang sudah terdaftar tidak dapat diubah.',
+        );
+      }
+
+      const duplicate = await BusinessProfile.exists({
+        _id: { $ne: profile._id },
+        nib: newNib,
+      });
+
+      if (duplicate) {
+        throw AppError.conflict(
+          'NIB sudah terdaftar pada usaha lain.',
+        );
+      }
+
+      updates.nib = newNib;
+    }
+  }
+
+  if (
+    Object.hasOwn(updates, 'statusUsaha') &&
+    !STATUS_USAHA_VALID.includes(updates.statusUsaha)
+  ) {
+    throw AppError.badRequest('Status usaha tidak valid.');
+  }
+
+  // Timestamp berubah jika status kegiatan usaha benar-benar berubah.
+  if (
+    Object.hasOwn(updates, 'statusUsaha') &&
+    updates.statusUsaha !== profile.statusUsaha
+  ) {
+    updates.statusUsahaUpdatedAt = new Date();
+  }
+
+  Object.assign(profile, updates);
   await profile.save();
+
   await auditLog.write({
     actorId: userId,
     action: 'profil.diubah',
     entity: 'BusinessProfile',
     entityId: profile._id,
-    meta: { fields: Object.keys(changes) },
+    meta: { fields: Object.keys(updates) },
     ip,
   });
+
+  return profile;
+}
+
+/**
+ * Konfirmasi kondisi usaha secara berkala oleh pelaku UMKM.
+ * Hanya memperbarui tanggal konfirmasi, bukan status kegiatan usaha.
+ */
+export async function confirmBusinessStatus(businessId, userId, ip) {
+  const profile = await getProfile(businessId);
+
+  if (!STATUS_USAHA_VALID.includes(profile.statusUsaha)) {
+    throw AppError.badRequest('Status usaha belum valid.');
+  }
+
+  profile.statusUsahaUpdatedAt = new Date();
+  await profile.save();
+
+  await auditLog.write({
+    actorId: userId,
+    action: 'status_usaha.dikonfirmasi',
+    entity: 'BusinessProfile',
+    entityId: profile._id,
+    meta: {
+      statusUsaha: profile.statusUsaha,
+      statusUsahaUpdatedAt: profile.statusUsahaUpdatedAt,
+    },
+    ip,
+  });
+
   return profile;
 }
 
 /** Aman dari karakter spesial regex (cegah ReDoS / injeksi pola). */
-const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const escapeRegex = (text) =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * Susun filter direktori. Filter status akun diterapkan di level query (bukan setelah
- * paginasi) agar total & jumlah halaman akurat (AC-06-02).
+ * Menghitung batas tanggal enam bulan sebelum sekarang.
  */
-async function buildDirectoryMatch({ kecamatan, kategori, statusAkun, q }) {
+function getBatasPembaruan() {
+  const batas = new Date();
+  batas.setMonth(batas.getMonth() - BATAS_PEMBARUAN_BULAN);
+  return batas;
+}
+
+/**
+ * Susun filter direktori.
+ * Seluruh filter diterapkan di level query agar total dan pagination akurat.
+ */
+async function buildDirectoryMatch({
+  kecamatan,
+  kategori,
+  kbli,
+  statusAkun,
+  statusUsaha,
+  belumDiperbarui,
+  q,
+}) {
   const match = {};
-  if (kecamatan && kecamatan !== 'all') match.kecamatan = kecamatan;
-  if (kategori && kategori !== 'all') match.kategoriUtama = kategori;
+
+  if (kecamatan && kecamatan !== 'all') {
+    match.kecamatan = kecamatan;
+  }
+
+  if (kategori && kategori !== 'all') {
+    match.kategoriUtama = kategori;
+  }
+
+  if (kbli && kbli !== 'all') {
+    match.kbli = kbli;
+  }
+
+  if (statusUsaha && statusUsaha !== 'all') {
+    match.statusUsaha = statusUsaha;
+  }
+
+  // Filter status pembaruan usaha lebih dari enam bulan.
+  if (belumDiperbarui === 'true') {
+    const batasPembaruan = getBatasPembaruan();
+
+    match.$and = [
+      {
+        $or: [
+          { statusUsahaUpdatedAt: { $lt: batasPembaruan } },
+          { statusUsahaUpdatedAt: null },
+        ],
+      },
+    ];
+  } else if (belumDiperbarui === 'false') {
+    const batasPembaruan = getBatasPembaruan();
+    match.statusUsahaUpdatedAt = { $gte: batasPembaruan };
+  }
 
   if (q && q.trim()) {
     const rx = new RegExp(escapeRegex(q.trim()), 'i');
-    match.$or = [{ namaUsaha: rx }, { nib: rx }, { alamat: rx }];
+
+    match.$or = [
+      { namaUsaha: rx },
+      { nib: rx },
+      { alamat: rx },
+    ];
   }
 
   if (statusAkun && statusAkun !== 'all') {
-    const userIds = await User.find({ role: 'umkm', status: statusAkun }).distinct('_id');
+    const userIds = await User.find({
+      role: 'umkm',
+      status: statusAkun,
+    }).distinct('_id');
+
     match.userId = { $in: userIds };
   }
+
   return match;
 }
 
-/** Direktori UMKM untuk staf & kabid (PBI-06) */
-export async function listDirectory({ kecamatan, kategori, statusAkun, q, page = 1, limit = 10 }) {
+/** Direktori UMKM untuk staf dan kabid (PBI-06). */
+export async function listDirectory({
+  kecamatan,
+  kategori,
+  kbli,
+  statusAkun,
+  statusUsaha,
+  belumDiperbarui,
+  q,
+  page = 1,
+  limit = 10,
+}) {
   const pageNum = Math.max(1, Number(page) || 1);
   const limitNum = Math.min(100, Math.max(1, Number(limit) || 10));
-  const match = await buildDirectoryMatch({ kecamatan, kategori, statusAkun, q });
+
+  const match = await buildDirectoryMatch({
+    kecamatan,
+    kategori,
+    kbli,
+    statusAkun,
+    statusUsaha,
+    belumDiperbarui,
+    q,
+  });
 
   const [profiles, total] = await Promise.all([
     BusinessProfile.find(match)
@@ -71,39 +248,66 @@ export async function listDirectory({ kecamatan, kategori, statusAkun, q, page =
     BusinessProfile.countDocuments(match),
   ]);
 
-  // Hindari N+1: ambil dokumen & hitungan produk semua profil halaman ini sekaligus.
   const ids = profiles.map((p) => p._id);
+
   const [docs, productCounts] = await Promise.all([
-    LegalDocument.find({ businessId: { $in: ids } }).select('businessId jenis statusVerifikasi').lean(),
+    LegalDocument.find({ businessId: { $in: ids } })
+      .select('businessId jenis statusVerifikasi')
+      .lean(),
     Product.aggregate([
       { $match: { businessId: { $in: ids } } },
       {
         $group: {
           _id: '$businessId',
           total: { $sum: 1 },
-          terkurasi: { $sum: { $cond: [{ $eq: ['$statusKurasi', 'terkurasi'] }, 1, 0] } },
+          terkurasi: {
+            $sum: {
+              $cond: [
+                { $eq: ['$statusKurasi', 'terkurasi'] },
+                1,
+                0,
+              ],
+            },
+          },
         },
       },
     ]),
   ]);
 
   const docsByBiz = new Map();
+
   for (const d of docs) {
     const key = String(d.businessId);
-    if (!docsByBiz.has(key)) docsByBiz.set(key, []);
-    docsByBiz.get(key).push({ _id: d._id, jenis: d.jenis, statusVerifikasi: d.statusVerifikasi });
+
+    if (!docsByBiz.has(key)) {
+      docsByBiz.set(key, []);
+    }
+
+    docsByBiz.get(key).push({
+      _id: d._id,
+      jenis: d.jenis,
+      statusVerifikasi: d.statusVerifikasi,
+    });
   }
-  const countByBiz = new Map(productCounts.map((c) => [String(c._id), c]));
+
+  const countByBiz = new Map(
+    productCounts.map((c) => [String(c._id), c]),
+  );
 
   const items = profiles.map((p) => {
     const counts = countByBiz.get(String(p._id));
+
     return {
       id: String(p._id),
       namaUsaha: p.namaUsaha,
       kecamatan: p.kecamatan,
       kategoriUtama: p.kategoriUtama,
       subKomoditas: p.subKomoditas,
-      nib: p.nib,
+      kbli: p.kbli || null,
+      kbliNama: getSektorLabel(p.kbli),
+      statusUsaha: p.statusUsaha || 'aktif',
+      statusUsahaUpdatedAt: p.statusUsahaUpdatedAt || null,
+      nib: p.nib || null,
       waUsaha: p.waUsaha,
       alamat: p.alamat,
       tahunMulai: p.tahunMulai,
@@ -134,48 +338,61 @@ export async function listDirectory({ kecamatan, kategori, statusAkun, q, page =
     },
   };
 }
-/** Cegah formula injection di Excel: sel berawalan = + - @ dianggap teks. */
-const safeCell = (v) => (typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
 
-/** Ringkasan jumlah UMKM per 28 kecamatan (AC-06-03) */
+/** Cegah formula injection di Excel. */
+const safeCell = (v) =>
+  typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+
+/** Ringkasan jumlah UMKM per kecamatan. */
 export async function getSummaryPerKecamatan() {
   const counts = await BusinessProfile.aggregate([
-    { $group: { _id: '$kecamatan', count: { $sum: 1 } } },
+    {
+      $group: {
+        _id: '$kecamatan',
+        count: { $sum: 1 },
+      },
+    },
   ]);
 
-  const map = Object.fromEntries(counts.map((c) => [c._id, c.count]));
+  const map = Object.fromEntries(
+    counts.map((c) => [c._id, c.count]),
+  );
+
   return KECAMATAN.map((k) => ({
     kecamatan: k,
     total: map[k] || 0,
   }));
 }
 
-/** Persetujuan akun dinas (AC-06-06, AC-06-07) */
-export async function verifyAccount(businessId, stafId, { keputusan, catatan }, ip) {
+/**
+ * Persetujuan akun dinas.
+ * NIB tidak menjadi syarat untuk menyetujui atau mengaktifkan akun UMKM.
+ */
+export async function verifyAccount(
+  businessId,
+  stafId,
+  { keputusan, catatan },
+  ip,
+) {
   const profile = await BusinessProfile.findById(businessId);
-  if (!profile) throw AppError.notFound('Profil usaha tidak ditemukan');
+
+  if (!profile) {
+    throw AppError.notFound('Profil usaha tidak ditemukan');
+  }
 
   const user = await User.findById(profile.userId);
-  if (!user) throw AppError.notFound('Akun pengguna tidak ditemukan');
+
+  if (!user) {
+    throw AppError.notFound('Akun pengguna tidak ditemukan');
+  }
 
   if (keputusan === 'setuju') {
-    // Cek keberadaan dokumen NIB (AC-06-06)
-    const nibDoc = await LegalDocument.findOne({ businessId, jenis: 'nib' });
-    if (!nibDoc) {
-      throw AppError.conflict(
-        'Akun tidak dapat disetujui sebelum pelaku UMKM mengunggah salinan berkas NIB.',
-      );
-    }
-
     user.status = 'aktif';
     user.catatanStatus = null;
-    nibDoc.statusVerifikasi = 'valid';
-    nibDoc.verifiedBy = stafId;
-    nibDoc.verifiedAt = new Date();
-    await nibDoc.save();
   } else {
     user.status = 'ditolak';
-    user.catatanStatus = catatan || 'Berkas NIB tidak sesuai dengan data OSS-RBA';
+    user.catatanStatus =
+      catatan || 'Data usaha tidak sesuai dengan persyaratan verifikasi.';
   }
 
   await user.save();
@@ -196,22 +413,58 @@ export async function verifyAccount(businessId, stafId, { keputusan, catatan }, 
 }
 
 /**
- * Daftarkan UMKM Manual oleh Staf Dinas (AC-06-09)
- * Akun langsung aktif (createdVia: 'dinas') dengan kata sandi sementara dan mustChangePassword = true.
+ * Daftarkan UMKM manual oleh staf dinas.
+ * NIB bersifat opsional ketika pendaftaran.
  */
 export async function registerManualByDinas(data, stafId, ip) {
-  const { nama, email, noHp, namaUsaha, kecamatan, kategoriUtama, subKomoditas, nib, alamat, waUsaha } = data;
+  const {
+    nama,
+    email,
+    noHp,
+    namaUsaha,
+    kecamatan,
+    kategoriUtama,
+    subKomoditas,
+    kbli,
+    nib,
+    alamat,
+    waUsaha,
+  } = data;
 
-  // Data sudah divalidasi & dinormalisasi oleh registerManualSchema (route).
-  const [emailTaken, nibTaken] = await Promise.all([User.exists({ email }), BusinessProfile.exists({ nib })]);
-  if (emailTaken || nibTaken) {
-    const fields = {};
-    if (emailTaken) fields.email = 'Email sudah terdaftar';
-    if (nibTaken) fields.nib = 'NIB sudah terdaftar';
-    throw AppError.conflict('Data yang Anda isi sudah terdaftar.', fields);
+  if (!kbli || !SEKTOR_KBLI.some((item) => item.kode === kbli)) {
+    throw AppError.badRequest('Sektor usaha KBLI harus dipilih.');
   }
 
-  // Kata sandi sementara acak (kriptografis)
+  const normalizedNib = String(nib ?? '').trim();
+
+  if (normalizedNib && !/^\d{13}$/.test(normalizedNib)) {
+    throw AppError.badRequest('NIB harus tepat 13 digit angka.');
+  }
+
+  const [emailTaken, nibTaken] = await Promise.all([
+    User.exists({ email }),
+    normalizedNib
+      ? BusinessProfile.exists({ nib: normalizedNib })
+      : Promise.resolve(false),
+  ]);
+
+  if (emailTaken || nibTaken) {
+    const fields = {};
+
+    if (emailTaken) {
+      fields.email = 'Email sudah terdaftar';
+    }
+
+    if (nibTaken) {
+      fields.nib = 'NIB sudah terdaftar';
+    }
+
+    throw AppError.conflict(
+      'Data yang Anda isi sudah terdaftar.',
+      fields,
+    );
+  }
+
   const tempPassword = `Lbk${crypto.randomBytes(4).toString('hex').slice(0, 6)}!7`;
   const hashedPassword = await bcrypt.hash(tempPassword, 10);
 
@@ -227,6 +480,7 @@ export async function registerManualByDinas(data, stafId, ip) {
   });
 
   let profile;
+
   try {
     profile = await BusinessProfile.create({
       userId: user._id,
@@ -234,21 +488,30 @@ export async function registerManualByDinas(data, stafId, ip) {
       kecamatan,
       kategoriUtama,
       subKomoditas,
-      nib,
+      kbli,
+      statusUsaha: 'aktif',
+      statusUsahaUpdatedAt: new Date(),
+      ...(normalizedNib ? { nib: normalizedNib } : {}),
       alamat,
       waUsaha: waUsaha || noHp || '-',
       tahunMulai: new Date().getFullYear(),
     });
   } catch (err) {
-    await User.deleteOne({ _id: user._id }); // kompensasi: tidak ada akun tanpa profil
+    await User.deleteOne({ _id: user._id });
     throw err;
   }
+
   await auditLog.write({
     actorId: stafId,
     action: 'umkm.didaftarkan_manual_dinas',
     entity: 'User',
     entityId: user._id,
-    meta: { businessId: profile._id, namaUsaha, kecamatan },
+    meta: {
+      businessId: profile._id,
+      namaUsaha,
+      kecamatan,
+      kbli,
+    },
     ip,
   });
 
@@ -265,21 +528,30 @@ export async function registerManualByDinas(data, stafId, ip) {
       namaUsaha: profile.namaUsaha,
       kecamatan: profile.kecamatan,
       kategoriUtama: profile.kategoriUtama,
-      nib: profile.nib,
+      kbli: profile.kbli,
+      kbliNama: getSektorLabel(profile.kbli),
+      statusUsaha: profile.statusUsaha,
+      statusUsahaUpdatedAt: profile.statusUsahaUpdatedAt,
+      nib: profile.nib || null,
     },
     temporaryPassword: tempPassword,
   };
 }
 
 /**
- * UMKM Mengajukan Ulang Akun setelah Ditolak Dinas (AC-06-07)
+ * UMKM mengajukan ulang akun setelah ditolak dinas.
  */
 export async function reapplyAccount(businessId, userId, ip) {
   const user = await User.findById(userId);
-  if (!user) throw AppError.notFound('Pengguna tidak ditemukan');
+
+  if (!user) {
+    throw AppError.notFound('Pengguna tidak ditemukan');
+  }
 
   if (user.status !== 'ditolak') {
-    throw AppError.badRequest('Hanya akun yang berstatus ditolak yang dapat mengajukan ulang verifikasi.');
+    throw AppError.badRequest(
+      'Hanya akun yang berstatus ditolak yang dapat mengajukan ulang verifikasi.',
+    );
   }
 
   user.status = 'menunggu_persetujuan';
@@ -302,15 +574,19 @@ export async function reapplyAccount(businessId, userId, ip) {
 }
 
 /**
- * Detail Lengkap UMKM untuk Staf/Kabid (AC-06-04)
- * Menampilkan data usaha, berkas legalitas, dan produk terdaftar.
+ * Detail lengkap UMKM untuk staf dan kabid.
  */
 export async function getUmkmDetail(businessId) {
   const profile = await BusinessProfile.findById(businessId).lean();
-  if (!profile) throw AppError.notFound('Profil usaha tidak ditemukan');
+
+  if (!profile) {
+    throw AppError.notFound('Profil usaha tidak ditemukan');
+  }
 
   const [user, documents, products] = await Promise.all([
-    User.findById(profile.userId).select('nama email noHp status catatanStatus createdVia createdAt').lean(),
+    User.findById(profile.userId)
+      .select('nama email noHp status catatanStatus createdVia createdAt')
+      .lean(),
     LegalDocument.find({ businessId: profile._id }).lean(),
     Product.find({ businessId: profile._id }).lean(),
   ]);
@@ -318,6 +594,11 @@ export async function getUmkmDetail(businessId) {
   return {
     ...profile,
     id: String(profile._id),
+    nib: profile.nib || null,
+    kbli: profile.kbli || null,
+    kbliNama: getSektorLabel(profile.kbli),
+    statusUsaha: profile.statusUsaha || 'aktif',
+    statusUsahaUpdatedAt: profile.statusUsahaUpdatedAt || null,
     user: user
       ? {
           id: String(user._id),
@@ -362,18 +643,35 @@ export async function getUmkmDetail(businessId) {
 }
 
 /**
- * Ekspor Direktori UMKM ke Format Excel .xlsx (AC-06-10)
- * Mengikuti filter aktif: kecamatan, kategori, statusAkun, dan pencarian teks.
+ * Ekspor direktori UMKM ke format Excel .xlsx.
  */
-export async function exportDirectoryExcel({ kecamatan, kategori, statusAkun, q }) {
-  const match = await buildDirectoryMatch({ kecamatan, kategori, statusAkun, q });
+export async function exportDirectoryExcel({
+  kecamatan,
+  kategori,
+  kbli,
+  statusAkun,
+  statusUsaha,
+  belumDiperbarui,
+  q,
+}) {
+  const match = await buildDirectoryMatch({
+    kecamatan,
+    kategori,
+    kbli,
+    statusAkun,
+    statusUsaha,
+    belumDiperbarui,
+    q,
+  });
 
   const filtered = await BusinessProfile.find(match)
     .populate('userId', 'nama email noHp status catatanStatus createdAt')
     .sort({ createdAt: -1 })
     .limit(5000)
     .lean();
+
   const workbook = new ExcelJS.Workbook();
+
   workbook.creator = 'SIPK-Lebak (Dinas Koperasi & UKM Kab. Lebak)';
   workbook.created = new Date();
 
@@ -381,26 +679,43 @@ export async function exportDirectoryExcel({ kecamatan, kategori, statusAkun, q 
     views: [{ state: 'frozen', ySplit: 4 }],
   });
 
-  // Judul Laporan Resmi Dinas
-  worksheet.mergeCells('A1:L1');
-  const titleCell = worksheet.getCell('A1');
-  titleCell.value = 'PEMERINTAH KABUPATEN LEBAK - DINAS KOPERASI DAN USAHA KECIL MENENGAH';
-  titleCell.font = { name: 'Arial', size: 12, bold: true, color: { argb: 'FF0F2A4F' } };
-  titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+  worksheet.mergeCells('A1:O1');
 
-  worksheet.mergeCells('A2:L2');
+  const titleCell = worksheet.getCell('A1');
+  titleCell.value =
+    'PEMERINTAH KABUPATEN LEBAK - DINAS KOPERASI DAN USAHA KECIL MENENGAH';
+  titleCell.font = {
+    name: 'Arial',
+    size: 12,
+    bold: true,
+    color: { argb: 'FF0F2A4F' },
+  };
+  titleCell.alignment = {
+    horizontal: 'center',
+    vertical: 'middle',
+  };
+
+  worksheet.mergeCells('A2:O2');
+
   const subTitleCell = worksheet.getCell('A2');
   subTitleCell.value = `REKAPITULASI DATA BINAAN UMKM DAERAH (Diekspor: ${new Date().toLocaleDateString('id-ID', { dateStyle: 'long' })})`;
-  subTitleCell.font = { name: 'Arial', size: 10, italic: true, color: { argb: 'FF475569' } };
-  subTitleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+  subTitleCell.font = {
+    name: 'Arial',
+    size: 10,
+    italic: true,
+    color: { argb: 'FF475569' },
+  };
+  subTitleCell.alignment = {
+    horizontal: 'center',
+    vertical: 'middle',
+  };
 
-  worksheet.addRow([]); // Baris 3 spacer
+  worksheet.addRow([]);
 
-  // Header Table
   const headers = [
     'No',
     'Nama Unit Usaha',
-    'NIB (13 Digit OSS-RBA)',
+    'NIB (Opsional, 13 Digit)',
     'Nama Pemilik',
     'Email',
     'No. WhatsApp Usaha',
@@ -408,20 +723,33 @@ export async function exportDirectoryExcel({ kecamatan, kategori, statusAkun, q 
     'Alamat Lengkap',
     'Kategori Komoditas',
     'Sub-Komoditas',
-    'Tahun Mulai',
+    'Sektor Usaha',
+    'Kode Sektor',
+    'Status Kegiatan Usaha',
+    'Terakhir Diperbarui',
     'Status Akun Dinas',
   ];
 
   const headerRow = worksheet.addRow(headers);
-  headerRow.height = 24;
+  headerRow.height = 30;
+
   headerRow.eachCell((cell) => {
-    cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.font = {
+      name: 'Arial',
+      size: 10,
+      bold: true,
+      color: { argb: 'FFFFFFFF' },
+    };
     cell.fill = {
       type: 'pattern',
       pattern: 'solid',
       fgColor: { argb: 'FF0F2A4F' },
     };
-    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    cell.alignment = {
+      horizontal: 'center',
+      vertical: 'middle',
+      wrapText: true,
+    };
     cell.border = {
       top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
       left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
@@ -430,28 +758,43 @@ export async function exportDirectoryExcel({ kecamatan, kategori, statusAkun, q 
     };
   });
 
-  // Data rows
   filtered.forEach((p, index) => {
     const row = worksheet.addRow([
       index + 1,
       safeCell(p.namaUsaha),
-      p.nib,
+      p.nib || 'Belum diisi',
       safeCell(p.userId?.nama) || '-',
       safeCell(p.userId?.email) || '-',
-      p.waUsaha || p.userId?.noHp || '-',
+      safeCell(p.waUsaha || p.userId?.noHp) || '-',
       p.kecamatan,
       safeCell(p.alamat),
-      p.kategoriUtama === 'olahan_pangan' ? 'Olahan Pangan' : 'Kriya & Tenun',
-      Array.isArray(p.subKomoditas) ? safeCell(p.subKomoditas.join(', ')) : '-',
-      p.tahunMulai || '-',
+      p.kategoriUtama === 'olahan_pangan'
+        ? 'Olahan Pangan'
+        : p.kategoriUtama === 'kriya_tenun'
+          ? 'Kriya & Tenun'
+          : p.kategoriUtama || '-',
+      Array.isArray(p.subKomoditas)
+        ? safeCell(p.subKomoditas.join(', '))
+        : '-',
+      safeCell(getSektorLabel(p.kbli)),
+      p.kbli || '-',
+      p.statusUsaha === 'tidak_aktif' ? 'TIDAK AKTIF' : 'AKTIF',
+      p.statusUsahaUpdatedAt
+        ? new Date(p.statusUsahaUpdatedAt)
+        : null,
       p.userId?.status?.toUpperCase() || 'MENUNGGU_PERSETUJUAN',
     ]);
+
     row.height = 20;
+
     row.eachCell((cell, colNumber) => {
       cell.font = { name: 'Arial', size: 9 };
       cell.alignment = {
         vertical: 'middle',
-        horizontal: colNumber === 1 || colNumber === 3 || colNumber === 11 || colNumber === 12 ? 'center' : 'left',
+        horizontal:
+          [1, 3, 12, 13, 14, 15].includes(colNumber)
+            ? 'center'
+            : 'left',
       };
       cell.border = {
         top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
@@ -460,6 +803,8 @@ export async function exportDirectoryExcel({ kecamatan, kategori, statusAkun, q 
         right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
       };
     });
+
+    row.getCell(14).numFmt = 'dd mmmm yyyy';
   });
 
   worksheet.columns = [
@@ -468,13 +813,16 @@ export async function exportDirectoryExcel({ kecamatan, kategori, statusAkun, q 
     { width: 22 },
     { width: 22 },
     { width: 24 },
-    { width: 18 },
+    { width: 20 },
     { width: 18 },
     { width: 35 },
-    { width: 18 },
+    { width: 20 },
     { width: 25 },
+    { width: 45 },
     { width: 14 },
     { width: 22 },
+    { width: 22 },
+    { width: 24 },
   ];
 
   return workbook.xlsx.writeBuffer();

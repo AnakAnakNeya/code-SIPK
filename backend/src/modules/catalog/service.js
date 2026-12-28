@@ -138,26 +138,49 @@ export async function listProducts({
   };
 }
 
+
+function assertValidProductId(id) {
+  if (!/^[a-f\d]{24}$/i.test(String(id))) {
+    throw AppError.notFound('Produk tidak ditemukan');
+  }
+}
+
 export async function getProductById(id) {
-  const product = await Product.findOne({ _id: id, statusKurasi: 'terkurasi' })
-    .populate('businessId', 'namaUsaha kecamatan alamat tahunMulai kategoriUtama')
+  assertValidProductId(id);
+
+  const product = await Product.findOne({
+    _id: id,
+    statusKurasi: 'terkurasi',
+  })
+    .populate('businessId', 'namaUsaha kecamatan tahunMulai kategoriUtama')
     .lean();
-  if (!product) throw AppError.notFound('Produk tidak ditemukan dalam katalog terkurasi');
+
+  if (!product) {
+    throw AppError.notFound('Produk tidak ditemukan dalam katalog terkurasi');
+  }
+
   return product;
 }
 
 export async function getContact(id) {
-  const product = await Product.findOne({ _id: id, statusKurasi: 'terkurasi' }).populate(
-    'businessId',
-    'namaUsaha waUsaha kecamatan',
-  );
-  if (!product || !product.businessId) throw AppError.notFound('Kontak usaha tidak ditemukan');
+  assertValidProductId(id);
+
+  const product = await Product.findOne({
+    _id: id,
+    statusKurasi: 'terkurasi',
+  }).populate('businessId', 'namaUsaha waUsaha kecamatan');
+
+  if (!product || !product.businessId) {
+    throw AppError.notFound('Kontak usaha tidak ditemukan');
+  }
+
   return {
     namaUsaha: product.businessId.namaUsaha,
     kecamatan: product.businessId.kecamatan,
     waUsaha: product.businessId.waUsaha,
   };
 }
+
 
 /**
  * Konversi foto produk (.webp/.jpg/.png) ke PNG buffer untuk disematkan ke PDFKit

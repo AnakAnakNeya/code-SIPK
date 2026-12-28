@@ -80,10 +80,11 @@ describe('Sprint 2: RFQ, Agregasi Kuota Atomik & Penerbitan PO PDF', () => {
       status: 'aktif',
     });
     business1 = await BusinessProfile.create({
-      userId: umkm1User._id,
-      namaUsaha: 'Tenun Ambu Kanekes',
-      nib: '1234567890123',
-      kecamatan: 'Leuwidamar',
+  userId: umkm1User._id,
+  namaUsaha: 'Tenun Ambu Kanekes',
+  nib: '1234567890123',
+  kbli: 'C',
+  kecamatan: 'Leuwidamar',
       alamat: 'Desa Kanekes',
       waUsaha: '081277665544',
       tahunMulai: 2018,
@@ -112,10 +113,11 @@ describe('Sprint 2: RFQ, Agregasi Kuota Atomik & Penerbitan PO PDF', () => {
       status: 'aktif',
     });
     business2 = await BusinessProfile.create({
-      userId: umkm2User._id,
-      namaUsaha: 'Sanggar Tenun Pusaka Ciboleger',
-      nib: '9876543210123',
-      kecamatan: 'Leuwidamar',
+  userId: umkm2User._id,
+  namaUsaha: 'Sanggar Tenun Pusaka Ciboleger',
+  nib: '9876543210123',
+  kbli: 'C',
+  kecamatan: 'Leuwidamar',
       alamat: 'Ciboleger',
       waUsaha: '081244332211',
       tahunMulai: 2020,
